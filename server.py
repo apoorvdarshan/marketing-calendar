@@ -227,8 +227,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, page.encode(), "text/html; charset=utf-8")
         if url.path == "/data.json":
             return self.send(200, json.dumps(items(), ensure_ascii=False, indent=1).encode(), "application/json")
-        if url.path in ("/favicon.svg", "/favicon.ico"):
-            return self.send(200, (ICONS / "favicon.svg").read_bytes(), "image/svg+xml")
+        if url.path in ("/favicon.png", "/favicon.ico", "/favicon.svg"):
+            return self.send(200, (ICONS / "favicon.png").read_bytes(), "image/png")
+        if url.path == "/logo.png":
+            return self.send(200, (ICONS / "logo.png").read_bytes(), "image/png")
         if url.path.startswith("/icons/"):
             path = ICONS / Path(url.path).name.replace("%20", " ")
             from urllib.parse import unquote

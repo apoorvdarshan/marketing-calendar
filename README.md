@@ -1,3 +1,5 @@
+<p align="center"><img src="icons/logo.png" width="96" alt="Marketing calendar logo: a crowing rooster"></p>
+
 # Marketing calendar
 
 A small local page that shows every marketing post you (or your coding agents) have scheduled: which app, which platform,
