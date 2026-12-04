@@ -10,6 +10,8 @@ It runs at http://localhost:6464, needs only Python 3 (no packages), and never p
 - **Calendar**: a month grid. Each post shows its cover thumbnail, the app's icon and the platform logos.
 - **Day panel**: one card per video with a playable preview, and a row per platform with account, status, link and text.
 - **Upcoming / History / Failed** tabs, with filters by app and platform.
+- **Themes**: carbon black and light, following the system by default; the switch is remembered per browser.
+- One month per page, with ‹ › (or the arrow keys) to move to any month.
 - **Statuses**
   - *scheduled*: queued on the platform's own scheduler. *automation*: an agent automation will post it. *not queued yet*.
   - *posted*: confirmed live, by an agent, by you ("Mark as posted"), or by its link ("Check links for unconfirmed", which

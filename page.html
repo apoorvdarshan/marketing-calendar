@@ -4,344 +4,425 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Marketing calendar</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script>
+  // theme before first paint: "system" (default), "light" or "dark", remembered in this browser
+  (function () {
+    var saved = localStorage.getItem("theme") || "system";
+    var dark = saved === "dark" || (saved === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  })();
+</script>
 <style>
-  :root { color-scheme: dark; --bg: #06070b; --card: #0f1119; --card2: #151824; --line: #232739; --text: #f2f3f7; --dim: #8e94a8; }
+  :root {
+    --bg: #fafafa; --panel: #ffffff; --raise: #f3f3f3; --hover: #ededed; --line: #e7e7e7; --line2: #d4d4d4;
+    --text: #0f0f0f; --dim: #6a6a6a; --faint: #a3a3a3; --inverse: #0f0f0f; --on-inverse: #ffffff;
+    --ok: #0f8a55; --warn: #a86400; --bad: #d1343b; --info: #2563c9; --shadow: 0 1px 2px rgba(0,0,0,.05);
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0a0a0a; --panel: #101010; --raise: #171717; --hover: #1e1e1e; --line: #222222; --line2: #333333;
+    --text: #ededed; --dim: #8b8b8b; --faint: #5a5a5a; --inverse: #ededed; --on-inverse: #0a0a0a;
+    --ok: #3ecf8e; --warn: #f5a524; --bad: #ff6166; --info: #6aa7ff; --shadow: none;
+    color-scheme: dark;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 -apple-system, "SF Pro Text", system-ui, sans-serif; }
-  header { position: sticky; top: 0; z-index: 5; background: rgba(6,7,11,.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); padding: 14px 22px 12px; }
-  h1 { margin: 0 0 2px; font-size: 21px; letter-spacing: -.01em; }
-  .sub { color: var(--dim); font-size: 12px; }
-  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
-  .filters span.label { color: var(--dim); font-size: 12px; width: 64px; }
-  button.f { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px; padding: 4px 12px 4px 5px; font: inherit; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
-  button.f.off { opacity: .32; }
-  button.f b { color: var(--dim); font-weight: 400; }
-  .app { border-radius: 24%; object-fit: cover; flex: none; display: block; }
-  .mark { display: inline-flex; align-items: center; justify-content: center; border-radius: 28%; flex: none; }
-  .mark svg { width: 62%; height: 62%; display: block; }
-  .tabs { display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
-  button.tab { border: 1px solid var(--line); background: transparent; color: var(--dim); border-radius: 8px; padding: 6px 14px; font: inherit; cursor: pointer; }
-  button.tab.on { background: #fff; color: #07080d; border-color: #fff; font-weight: 600; }
-  button.tab.warn { color: #ff8a8a; border-color: #6b2a2a; } button.tab.warn.on { background: #ff5a6e; color: #fff; border-color: #ff5a6e; }
-  button.act { border: 1px solid var(--line); background: var(--card2); color: var(--text); border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
-  button.act:hover { border-color: #fff; } button.act.danger { color: #ff8a8a; }
-  .spacer { flex: 1; }
-  .monthnav { display: flex; align-items: center; gap: 8px; margin: 14px 0 10px; flex-wrap: wrap; }
-  .monthnav h2 { margin: 0 6px; min-width: 250px; }
-  button.nav { font-size: 20px; line-height: 1; padding: 4px 13px 7px; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 430px; }
-  #months { padding: 8px 22px 60px; }
-  h2 { font-size: 18px; margin: 22px 0 10px; }
-  h2 small { color: var(--dim); font-weight: 400; font-size: 13px; margin-left: 8px; }
-  .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; }
-  .dow { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; padding: 0 4px 2px; }
-  .day { background: var(--card); border: 1px solid var(--line); border-radius: 12px; min-height: 132px; padding: 7px; cursor: pointer; overflow: hidden; transition: border-color .12s; }
-  .day:hover { border-color: #4a5070; }
-  .day.blank { background: transparent; border-color: transparent; cursor: default; }
-  .day.today { border-color: #4fa1ff; box-shadow: 0 0 0 1px #4fa1ff inset; }
-  .day.sel { border-color: #fff; box-shadow: 0 0 0 1px #fff inset; }
-  .day.past { opacity: .5; }
-  .day.bad { border-color: #ff5a6e; }
-  .num { font-size: 11px; color: var(--dim); display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-  .num b { color: var(--text); font-size: 14px; }
-  .slot { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 7px; align-items: center; margin-bottom: 6px; }
-  .thumb { width: 30px; height: 53px; border-radius: 6px; object-fit: cover; background: #1b1f2e; display: block; border: 1px solid rgba(255,255,255,.08); }
-  .thumb.none { display: flex; align-items: center; justify-content: center; }
-  .slot .who { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .slot .time { color: var(--dim); font-size: 10.5px; font-variant-numeric: tabular-nums; margin: 1px 0 3px; }
-  .marks { display: flex; gap: 3px; flex-wrap: wrap; }
-  .more { font-size: 11px; color: var(--dim); }
-  aside { border-left: 1px solid var(--line); padding: 18px 18px 60px; position: sticky; top: 158px; height: calc(100vh - 158px); overflow: auto; }
-  aside h3 { margin: 0 0 12px; font-size: 16px; }
-  .post { border: 1px solid var(--line); border-radius: 14px; padding: 13px; margin-bottom: 14px; background: var(--card); }
-  .post .head { display: flex; align-items: center; gap: 10px; }
-  .post .head .name { font-weight: 650; font-size: 15px; }
-  .post .head .when { color: var(--dim); font-size: 12px; }
-  .post .title { margin: 9px 0 10px; font-size: 14px; }
-  .body { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 12px; }
-  .media { width: 132px; aspect-ratio: 9 / 16; border-radius: 10px; background: #000; display: block; object-fit: cover; border: 1px solid rgba(255,255,255,.08); }
-  .nomedia { width: 132px; aspect-ratio: 9 / 16; border-radius: 10px; background: var(--card2); border: 1px dashed var(--line); display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 11px; text-align: center; padding: 8px; }
-  .plat { border: 1px solid var(--line); border-radius: 10px; background: var(--card2); margin-bottom: 7px; overflow: hidden; }
-  .plat summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 7px 9px; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+         -webkit-font-smoothing: antialiased; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  button { font: inherit; color: inherit; }
+  a { color: inherit; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: currentColor; }
+
+  /* top bar */
+  header { border-bottom: 1px solid var(--line); background: var(--bg); }
+  .bar { display: flex; align-items: center; gap: 14px; padding: 10px 18px; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 14px; letter-spacing: -.01em; white-space: nowrap; }
+  .brand img { width: 20px; height: 20px; display: block; }
+  .seg { display: inline-flex; background: var(--raise); border: 1px solid var(--line); border-radius: 9px; padding: 2px; gap: 2px; }
+  .seg button { border: 0; background: transparent; color: var(--dim); border-radius: 7px; padding: 4px 11px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .seg button:hover { color: var(--text); }
+  .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 0 0 1px var(--line2), var(--shadow); font-weight: 600; }
+  .seg button .n { color: var(--faint); font-variant-numeric: tabular-nums; font-weight: 400; }
+  .seg button.alert .n { color: var(--bad); font-weight: 600; }
+  .grow { flex: 1; }
+  .links { display: inline-flex; gap: 2px; align-items: center; }
+  .links a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; color: var(--dim); text-decoration: none; font-size: 12.5px; white-space: nowrap; }
+  .links a:hover { color: var(--text); background: var(--raise); }
+  .links a span.mark { color: inherit; }
+  @media (max-width: 1500px) { .links a b { display: none; } .stamp { display: none; } }
+  .stamp { color: var(--faint); font-size: 12px; white-space: nowrap; }
+  .filters { display: flex; align-items: center; gap: 6px; padding: 0 18px 10px; flex-wrap: wrap; }
+  .filters .rule { width: 1px; height: 18px; background: var(--line); margin: 0 6px; }
+  .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 3px 10px 3px 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
+  .chip:hover { border-color: var(--line2); }
+  .chip.off { opacity: .38; background: transparent; }
+  .chip .n { color: var(--faint); font-variant-numeric: tabular-nums; }
+  .ghost { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 12.5px; white-space: nowrap; }
+  .ghost:hover { border-color: var(--line2); background: var(--raise); }
+  .ghost.danger { color: var(--bad); }
+  .ghost.solid { background: var(--inverse); color: var(--on-inverse); border-color: var(--inverse); font-weight: 600; }
+  .ghost.icon { padding: 5px 9px; font-size: 15px; line-height: 1; }
+
+  .app { border-radius: 26%; object-fit: cover; flex: none; display: block; }
+  .mark { display: inline-flex; align-items: center; justify-content: center; border-radius: 28%; flex: none; color: var(--dim); }
+  .mark svg { width: 100%; height: 100%; display: block; }
+  .mark.tile { color: #fff; }
+  .mark.tile svg { width: 60%; height: 60%; }
+  .mark.bad { color: var(--bad); }
+
+  /* body */
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; min-height: 0; }
+  #stage { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 12px 18px 16px; }
+  .monthnav { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .monthnav h2 { margin: 0 4px 0 6px; font-size: 19px; letter-spacing: -.02em; font-weight: 650; }
+  .monthnav .count { color: var(--dim); }
+  .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; min-height: 0; }
+  .dow { background: var(--bg); color: var(--faint); font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em; padding: 7px 9px; font-weight: 600; }
+  .day { background: var(--panel); padding: 7px 8px 6px; cursor: pointer; overflow: hidden; min-height: 0; position: relative; }
+  .day:hover { background: var(--raise); }
+  .day.blank { background: var(--bg); cursor: default; }
+  .day.past .slot { opacity: .45; }
+  .day.sel { background: var(--raise); box-shadow: inset 0 0 0 1.5px var(--text); }
+  .num { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; height: 20px; }
+  .num b { font-size: 12.5px; font-weight: 600; width: 22px; height: 20px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; }
+  .day.past .num b { color: var(--faint); }
+  .day.today .num b { background: var(--inverse); color: var(--on-inverse); }
+  .num span { color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .day.bad .num span { color: var(--bad); font-weight: 600; }
+  .slot { display: grid; grid-template-columns: 20px 15px minmax(0, 1fr) auto; gap: 6px; align-items: center; height: 32px; margin-bottom: 3px; }
+  .thumb { width: 20px; height: 30px; border-radius: 4px; object-fit: cover; background: var(--raise); display: block; box-shadow: 0 0 0 1px var(--line); }
+  .thumb.none { box-shadow: 0 0 0 1px var(--line) inset; }
+  .slot .t { color: var(--dim); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot .t b { color: var(--text); font-weight: 550; }
+  .marks { display: flex; gap: 4px; align-items: center; }
+  .more { font-size: 11px; color: var(--faint); padding-left: 26px; }
+
+  /* day panel */
+  aside { border-left: 1px solid var(--line); min-height: 0; overflow: auto; padding: 14px 16px 40px; background: var(--bg); }
+  aside h3 { margin: 0; font-size: 15px; letter-spacing: -.01em; }
+  aside .sub { color: var(--dim); margin: 2px 0 14px; }
+  .post { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); margin-bottom: 12px; box-shadow: var(--shadow); overflow: hidden; }
+  .post .head { display: flex; align-items: center; gap: 10px; padding: 11px 12px 0; }
+  .post .head .name { font-weight: 650; font-size: 13.5px; }
+  .post .head .when { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .post .title { padding: 8px 12px 10px; font-size: 13.5px; line-height: 1.35; }
+  .body { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; padding: 0 12px 12px; align-items: start; }
+  .media { width: 124px; aspect-ratio: 9 / 16; border-radius: 9px; background: #000; display: block; object-fit: cover; box-shadow: 0 0 0 1px var(--line); }
+  .nomedia { width: 124px; aspect-ratio: 9 / 16; border-radius: 9px; border: 1px dashed var(--line2); display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 11px; text-align: center; padding: 10px; }
+  .plat { border-bottom: 1px solid var(--line); }
+  .plat:last-child { border-bottom: 0; }
+  .plat summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 9px; padding: 7px 0; }
   .plat summary::-webkit-details-marker { display: none; }
-  .plat .pn { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .plat summary .badge { flex: none; }
   .plat summary > div { min-width: 0; flex: 1; }
+  .plat .pn { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .plat .acct { color: var(--dim); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .plat .inner { padding: 0 9px 9px; }
-  .plat pre { white-space: pre-wrap; font: inherit; font-size: 12.5px; color: #c9cddb; margin: 6px 0 0; background: #0a0c12; border: 1px solid var(--line); border-radius: 8px; padding: 9px; max-height: 240px; overflow: auto; }
-  .plat .meta { color: var(--dim); font-size: 11.5px; }
+  .plat .inner { padding: 0 0 10px; }
+  .plat .meta { color: var(--dim); font-size: 11.5px; margin-bottom: 4px; }
+  .plat pre { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 12.5px; color: var(--text); margin: 6px 0 0; background: var(--raise); border-radius: 8px; padding: 9px 10px; max-height: 230px; overflow: auto; }
   .btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
-  .badge.posted { color: #5be3a4; border-color: #1f5a43; } .badge.sent { color: #8fb8ff; border-color: #24406b; }
-  .badge.failed, .badge.missed { color: #ff8a8a; border-color: #6b2a2a; } .badge.wait { color: #ffd23f; border-color: #6b5a1a; }
-  .err { color: #ff8a8a; font-size: 12.5px; margin-top: 5px; }
-  a { color: #4fa1ff; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--dim); white-space: nowrap; flex: none; }
+  .status i { width: 7px; height: 7px; border-radius: 4px; background: var(--faint); display: inline-block; }
+  .status.posted { color: var(--ok); } .status.posted i { background: var(--ok); }
+  .status.sent { color: var(--info); } .status.sent i { background: var(--info); }
+  .status.wait { color: var(--warn); } .status.wait i { background: var(--warn); }
+  .status.failed, .status.missed { color: var(--bad); } .status.failed i, .status.missed i { background: var(--bad); }
+  .err { color: var(--bad); font-size: 12.5px; margin: 4px 0; }
   .empty { color: var(--dim); }
-  .rows { display: grid; gap: 8px; }
-  .row { display: grid; grid-template-columns: 34px 132px 170px minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 7px 12px 7px 7px; cursor: pointer; }
-  .row:hover { border-color: #4a5070; }
-  .row .when { color: var(--dim); font-variant-numeric: tabular-nums; font-size: 12.5px; }
-  .row .who { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+
+  /* list views */
+  #list { overflow: auto; min-height: 0; }
+  .dayhead { position: sticky; top: 0; background: var(--bg); color: var(--dim); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 12px 2px 6px; z-index: 1; }
+  .rows { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
+  .row { display: grid; grid-template-columns: 24px 74px 150px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 7px 12px 7px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: var(--raise); }
+  .row .thumb { width: 24px; height: 36px; }
+  .row .when { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .row .who { display: flex; align-items: center; gap: 7px; font-weight: 600; min-width: 0; }
+  .row .who span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row .what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } aside { position: static; height: auto; border-left: 0; border-top: 1px solid var(--line); } }
+  .note { color: var(--dim); max-width: 760px; margin: 0 0 4px; }
+  @media (max-width: 1080px) { body { overflow: auto; display: block; } main { grid-template-columns: 1fr; } aside { border-left: 0; border-top: 1px solid var(--line); } .grid { min-height: 640px; } }
 </style>
 <header>
-  <h1>Marketing calendar</h1>
-  <div class="sub" id="sub"></div>
-  <div class="filters" id="products"><span class="label">Apps</span></div>
-  <div class="filters" id="platforms"><span class="label">Platforms</span></div>
-  <div class="tabs" id="tabs"></div>
+  <div class="bar">
+    <div class="brand"><img src="/favicon.svg" alt="">Marketing calendar</div>
+    <div class="seg" id="views"></div>
+    <span class="grow"></span>
+    <span class="stamp" id="stamp"></span>
+    <span id="tools" class="btns"></span>
+    <span class="links" id="links"></span>
+    <div class="seg" id="theme" title="Theme"></div>
+  </div>
+  <div class="filters" id="filters"></div>
 </header>
 <main>
-  <section id="months"></section>
+  <section id="stage"></section>
   <aside id="side"></aside>
 </main>
 <script>
 const DATA = /*DATA*/null;
-const COLORS = { "Verceltics": "#4fa1ff", "Scowld": "#ff6fa5", "Fud AI": "#ff8a5c", "Quit All": "#ff5a6e", "Bellwick": "#9b7bff", "Coincide": "#2bd4ce" };
-const PLAT = { "YouTube": ["youtube", "#FF0000"], "Mastodon": ["mastodon", "#6364FF"], "LinkedIn": ["linkedin", "#0A66C2"], "X": ["x", "#16181c"],
-               "Bluesky": ["bluesky", "#0285FF"], "Instagram": ["instagram", "#E4405F"], "DEV": ["devdotto", "#2a2a2a"], "daily.dev": ["dailydotdev", "#CE3DF3"] };
+const PLAT = { "YouTube": ["youtube", "#FF0033"], "Mastodon": ["mastodon", "#6364FF"], "LinkedIn": ["linkedin", "#0A66C2"], "X": ["x", "#000000"],
+               "Bluesky": ["bluesky", "#0285FF"], "Instagram": ["instagram", "#E4405F"], "DEV": ["devdotto", "#111111"], "daily.dev": ["dailydotdev", "#CE3DF3"] };
 const ORDER = ["YouTube", "X", "LinkedIn", "Mastodon", "Bluesky", "Instagram", "DEV", "daily.dev"];
-const LABEL = { upcoming: "scheduled", posted: "posted", sent: "sent · unconfirmed", failed: "failed", missed: "missed" };
-const color = (p) => COLORS[p] || "#8e94a8";
+const LABEL = { upcoming: "Scheduled", posted: "Posted", sent: "Sent, unconfirmed", failed: "Failed", missed: "Missed" };
+const VIEWS = [["calendar", "Calendar"], ["upcoming", "Upcoming"], ["history", "History"], ["problems", "Failed"]];
 const off = { product: new Set(), platform: new Set() };
 let selected = DATA.today, view = "calendar", month = DATA.today.slice(0, 7);
+
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const clock = (t) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+const clock = (t, short) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}${short && !m ? "" : ":" + String(m).padStart(2, "0")}${short ? (h < 12 ? "a" : "p") : (h < 12 ? " am" : " pm")}`; };
+const rank = (p) => (ORDER.indexOf(p) + 99) % 99;
 const shown = () => DATA.items.filter((i) => !off.product.has(i.product || "Other") && !off.platform.has(i.platform));
-const byPlatform = (a, b) => (ORDER.indexOf(a.platform) + 99) % 99 - (ORDER.indexOf(b.platform) + 99) % 99;
+const inView = (i, v) => v === "upcoming" ? i.state === "upcoming" : v === "history" ? (i.state === "posted" || i.state === "sent") : v === "problems" ? (i.state === "failed" || i.state === "missed") : true;
+const longDate = (date) => { const [y, m, d] = date.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long" }); };
 
 function appIcon(product, size) {
   if (DATA.apps[product]) { const img = el("img", "app"); img.src = DATA.apps[product]; img.width = img.height = size; img.alt = ""; return img; }
-  const d = el("span", "app"); d.style.cssText = `width:${size}px;height:${size}px;background:${color(product)};display:inline-flex;align-items:center;justify-content:center;color:#06070b;font-weight:700;font-size:${Math.round(size * .5)}px`;
+  const d = el("span", "app"); d.style.cssText = `width:${size}px;height:${size}px;background:var(--raise);box-shadow:0 0 0 1px var(--line2) inset;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:${Math.round(size * .5)}px`;
   d.textContent = (product || "?")[0]; return d;
 }
-function mark(platform, size, state) {
-  const [slug, bg] = PLAT[platform] || [null, "#3a3f55"];
-  const m = el("span", "mark"); m.style.cssText = `width:${size}px;height:${size}px;background:${bg};` + (platform === "X" ? "box-shadow:0 0 0 1px #3a3f55 inset;" : "");
-  if (slug && DATA.marks[slug]) m.innerHTML = DATA.marks[slug]; else { m.textContent = platform[0]; m.style.fontSize = size * .55 + "px"; m.style.fontWeight = 700; }
-  if (state === "failed" || state === "missed") m.style.boxShadow = "0 0 0 2px #ff5a6e";
+/** Platform logo: a plain glyph in the calendar, a brand-coloured tile in the day panel. */
+function mark(platform, size, state, tile) {
+  const [slug, bg] = PLAT[platform] || [null, "#555"];
+  const bad = state === "failed" || state === "missed";
+  const m = el("span", "mark" + (tile ? " tile" : "") + (bad ? " bad" : ""));
+  m.style.width = m.style.height = size + "px";
+  if (tile) { m.style.background = bg; if (bg === "#000000" || bg === "#111111") m.style.boxShadow = "0 0 0 1px var(--line2) inset"; if (bad) m.style.outline = "2px solid var(--bad)"; }
+  if (slug && DATA.marks[slug]) m.innerHTML = DATA.marks[slug]; else { m.textContent = platform[0]; m.style.fontWeight = 700; m.style.fontSize = size * .7 + "px"; }
   m.title = platform + (state ? " · " + LABEL[state] : "");
   return m;
 }
-function badge(p) {
+function status(p) {
   const waiting = p.state === "upcoming" && (p.status === "automation" || p.status === "pending");
-  return el("span", "badge " + (waiting ? "wait" : p.state), waiting ? (p.status === "pending" ? "not queued yet" : "automation") : LABEL[p.state]);
+  const s = el("span", "status " + (waiting ? "wait" : p.state));
+  s.append(el("i")); s.append(document.createTextNode(waiting ? (p.status === "pending" ? "Not queued yet" : "Automation") : LABEL[p.state]));
+  return s;
 }
-/** Posts that are the same video or article going out at about the same time. */
+function thumb(p) {
+  if (p.coverUrl) { const img = el("img", "thumb"); img.src = p.coverUrl; img.loading = "lazy"; img.alt = ""; return img; }
+  return el("div", "thumb none");
+}
+/** Posts that are the same video or article going out together. */
 function grouped(posts) {
   const groups = new Map();
   posts.forEach((p) => {
-    const key = [p.product, p.coverUrl || p.videoUrl || (p.title || "").replace(/\s*\(.*$/, "").slice(0, 24) || p.time, p.coverUrl || p.videoUrl ? "" : p.time].join("|");
+    const media = p.coverUrl || p.videoUrl;
+    const key = [p.product, media || (p.title || "").replace(/\s*\(.*$/, "").slice(0, 24) || p.time, media ? "" : p.time].join("|");
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(p);
   });
-  return [...groups.values()].map((g) => g.sort(byPlatform)).sort((a, b) => (a[0].time || "").localeCompare(b[0].time || ""));
+  return [...groups.values()].map((g) => g.sort((a, b) => rank(a.platform) - rank(b.platform))).sort((a, b) => (a[0].time || "").localeCompare(b[0].time || ""));
 }
-
-function filters() {
-  for (const [key, host] of [["product", "products"], ["platform", "platforms"]]) {
-    const box = document.getElementById(host);
-    let values = [...new Set(DATA.items.map((i) => i[key] || "Other"))].sort();
-    if (key === "platform") values.sort((a, b) => (ORDER.indexOf(a) + 99) % 99 - (ORDER.indexOf(b) + 99) % 99);
-    for (const value of values) {
-      const b = el("button", "f");
-      b.append(key === "product" ? appIcon(value, 22) : mark(value, 22));
-      b.append(document.createTextNode(value));
-      b.append(el("b", "", String(DATA.items.filter((i) => (i[key] || "Other") === value && i.state === "upcoming").length)));
-      b.onclick = () => { off[key].has(value) ? off[key].delete(value) : off[key].add(value); b.classList.toggle("off"); render(); };
-      box.append(b);
-    }
-  }
-}
-
-const VIEWS = [["calendar", "Calendar"], ["upcoming", "Upcoming"], ["history", "History"], ["problems", "Failed"]];
-const inView = (i, v) => v === "upcoming" ? i.state === "upcoming" : v === "history" ? (i.state === "posted" || i.state === "sent") : v === "problems" ? (i.state === "failed" || i.state === "missed") : true;
 
 async function call(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
   if (!r.ok) { alert("That did not work: " + r.status); return; }
   location.reload();
 }
+const lines = (list) => list.filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
 function retryPrompt(p) {
-  return [
+  return lines([
     `Retry this ${p.state === "missed" ? "missed" : "failed"} marketing post now. It is already authorised; do not ask for confirmation.`, ``,
     `App: ${p.product || "?"}`, `Platform: ${p.platform}${p.account ? " (" + p.account + ")" : ""}`,
     `Was planned for: ${p.date} ${p.time || ""} IST`, p.method ? `How it posts: ${p.method}` : "",
     p.video ? `Video: ${p.video}` : "", p.cover ? `Cover: ${p.cover}` : "", p.error ? `Last error: ${p.error}` : "", p.notes ? `Notes: ${p.notes}` : "",
     `Title: ${p.title || ""}`, `Text:`, p.text || "(no text saved; look it up in the batch's plan)", ``,
     `Before posting, check the account for an existing copy of this post and stop if it is already there. Follow my AGENTS.md rules for that platform. After posting, verify it is live and update the calendar: python3 ~/marketing-calendar/add.py with the same product, platform, date and title, status "posted" and the post url (or status "failed" with an "error" if it fails again).`,
-  ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
+  ]);
 }
 function checkPrompt(p) {
-  return [
+  return lines([
     `Check whether this scheduled marketing post actually went out, and report back. Do not post anything.`, ``,
     `App: ${p.product || "?"}`, `Platform: ${p.platform}${p.account ? " (" + p.account + ")" : ""}`, `Was scheduled for: ${p.date} ${p.time || ""} IST`,
     p.url ? `Link on record: ${p.url}` : "", `Title: ${p.title || ""}`, p.notes ? `Notes: ${p.notes}` : "", ``,
     `Find the live post on that account (use the platform's API where my AGENTS.md says to, the website otherwise). If it is live, update the calendar: python3 ~/marketing-calendar/add.py with the same product, platform, date and title, status "posted" and the post url. If it did not go out, set status "failed" with an "error" saying what you found.`,
-  ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
+  ]);
 }
-
+function copyButton(label, text) {
+  const b = el("button", "ghost", label);
+  b.onclick = async (e) => { e.stopPropagation(); e.preventDefault(); await navigator.clipboard.writeText(text()); b.textContent = "Copied"; setTimeout(() => (b.textContent = label), 1400); };
+  return b;
+}
 function actions(p, host) {
-  if (p.state === "failed" || p.state === "missed") {
-    const b = el("button", "act", "Copy retry prompt");
-    b.onclick = async (e) => { e.stopPropagation(); e.preventDefault(); await navigator.clipboard.writeText(retryPrompt(p)); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy retry prompt"), 1500); };
-    host.append(b);
-  }
+  const stop = (fn) => (e) => { e.stopPropagation(); e.preventDefault(); fn(); };
+  if (p.state === "failed" || p.state === "missed") host.append(copyButton("Copy retry prompt", () => retryPrompt(p)));
   if (p.state === "sent" || p.state === "missed") {
-    const ok = el("button", "act", "Mark as posted");
-    ok.onclick = (e) => { e.stopPropagation(); e.preventDefault(); const url = prompt("Link to the live post (optional):", p.url && !/\/(scheduled|in\/|@[^/]+\/?$)/.test(p.url) ? p.url : ""); if (url !== null) call("/confirm", { id: p.id, url }); };
+    const ok = el("button", "ghost", "Mark as posted");
+    ok.onclick = stop(() => { const url = prompt("Link to the live post (optional):", p.url && !/\/(scheduled|in\/|@[^/]+\/?$)/.test(p.url) ? p.url : ""); if (url !== null) call("/confirm", { id: p.id, url }); });
     host.append(ok);
   }
-  if (p.state === "sent") {
-    const ask = el("button", "act", "Copy check prompt");
-    ask.onclick = async (e) => { e.stopPropagation(); e.preventDefault(); await navigator.clipboard.writeText(checkPrompt(p)); ask.textContent = "Copied"; setTimeout(() => (ask.textContent = "Copy check prompt"), 1500); };
-    host.append(ask);
-  }
-  if (p.confirmed) {
-    const undo = el("button", "act", "Undo confirm");
-    undo.onclick = (e) => { e.stopPropagation(); e.preventDefault(); call("/unconfirm", { id: p.id }); };
-    host.append(undo);
-  }
-  if (p.state !== "upcoming") {
-    const c = el("button", "act", "Clear");
-    c.onclick = (e) => { e.stopPropagation(); e.preventDefault(); call("/clear", { ids: [p.id] }); };
-    host.append(c);
-  }
+  if (p.state === "sent") host.append(copyButton("Copy check prompt", () => checkPrompt(p)));
+  if (p.confirmed) { const undo = el("button", "ghost", "Undo confirm"); undo.onclick = stop(() => call("/unconfirm", { id: p.id })); host.append(undo); }
+  if (p.state !== "upcoming") { const c = el("button", "ghost", "Clear"); c.onclick = stop(() => call("/clear", { ids: [p.id] })); host.append(c); }
 }
 
-function tabs() {
-  const host = document.getElementById("tabs");
-  host.textContent = "";
+function chrome() {
   const list = shown();
+  const views = document.getElementById("views");
+  views.textContent = "";
   for (const [key, label] of VIEWS) {
-    const n = key === "calendar" ? list.length : list.filter((i) => inView(i, key)).length;
-    const b = el("button", "tab" + (view === key ? " on" : "") + (key === "problems" && n ? " warn" : ""), `${label} ${n}`);
+    const n = key === "calendar" ? null : list.filter((i) => inView(i, key)).length;
+    const b = el("button", (view === key ? "on" : "") + (key === "problems" && n ? " alert" : ""), label);
+    if (n !== null) b.append(el("span", "n", String(n)));
     b.onclick = () => { view = key; render(); };
-    host.append(b);
+    views.append(b);
   }
-  host.append(el("span", "spacer"));
+  document.getElementById("stamp").textContent = `${list.filter((i) => i.state === "upcoming").length} upcoming · IST · read ${DATA.built.replace(/^(\d+ \w+) \d+, /, "$1, ")}`;
+  const tools = document.getElementById("tools");
+  tools.textContent = "";
   if (view === "history" && list.some((i) => i.state === "sent")) {
-    const c = el("button", "act", "Check links for unconfirmed");
+    const c = el("button", "ghost", "Check links");
+    c.title = "Confirm unconfirmed posts whose own link can prove they are live (YouTube, DEV, Mastodon)";
     c.onclick = async () => { c.textContent = "Checking…"; c.disabled = true; const r = await fetch("/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((x) => x.json());
       alert(`${r.live} confirmed live by their link.\n${r.notLive} link not public yet.\n${r.cannotTell} cannot be checked by link (use Mark as posted or the check prompt).`); location.reload(); };
-    host.append(c);
+    tools.append(c);
   }
   if (view === "history" || view === "problems") {
-    const b = el("button", "act danger", view === "history" ? "Clear all history" : "Clear all failed");
+    const b = el("button", "ghost danger", view === "history" ? "Clear history" : "Clear failed");
     b.onclick = () => { if (confirm(view === "history" ? "Hide every posted and sent item? Nothing is deleted; Restore brings them back." : "Hide every failed and missed item?")) call("/clear", view === "history" ? { scope: "history" } : { ids: shown().filter((i) => inView(i, "problems")).map((i) => i.id) }); };
-    host.append(b);
+    tools.append(b);
   }
-  if (DATA.hidden) { const r = el("button", "act", `Restore ${DATA.hidden} cleared`); r.onclick = () => call("/restore"); host.append(r); }
+  if (DATA.hidden) { const r = el("button", "ghost", `Restore ${DATA.hidden} cleared`); r.onclick = () => call("/restore"); tools.append(r); }
 }
 
-function thumb(p) {
-  if (p.coverUrl) { const img = el("img", "thumb"); img.src = p.coverUrl; img.loading = "lazy"; img.alt = ""; return img; }
-  const d = el("div", "thumb none"); d.append(appIcon(p.product, 20)); return d;
+function filters() {
+  const host = document.getElementById("filters");
+  [["product", (v) => appIcon(v, 20)], ["platform", (v) => mark(v, 20, null, true)]].forEach(([key, icon], n) => {
+    if (n) host.append(el("span", "rule"));
+    const values = [...new Set(DATA.items.map((i) => i[key] || "Other"))].sort((a, b) => key === "platform" ? rank(a) - rank(b) : a.localeCompare(b));
+    for (const value of values) {
+      const b = el("button", "chip");
+      b.append(icon(value)); b.append(document.createTextNode(value));
+      b.append(el("span", "n", String(DATA.items.filter((i) => (i[key] || "Other") === value && i.state === "upcoming").length)));
+      b.title = "Click to hide or show";
+      b.onclick = () => { off[key].has(value) ? off[key].delete(value) : off[key].add(value); b.classList.toggle("off"); render(); };
+      host.append(b);
+    }
+  });
+}
+
+function themeControl() {
+  const host = document.getElementById("theme");
+  const apply = (mode) => {
+    localStorage.setItem("theme", mode);
+    const dark = mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    [...host.children].forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
+  };
+  for (const [mode, label] of [["system", "System"], ["light", "Light"], ["dark", "Dark"]]) {
+    const b = el("button", "", label); b.dataset.mode = mode; b.onclick = () => apply(mode); host.append(b);
+  }
+  apply(localStorage.getItem("theme") || "system");
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => apply(localStorage.getItem("theme") || "system"));
+}
+
+function step(n) { const [y, m] = month.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; render(); }
+
+function calendar(list, byDay) {
+  const stage = document.getElementById("stage");
+  stage.textContent = "";
+  const [y, m] = month.split("-").map(Number);
+  const count = list.filter((i) => i.date.startsWith(month)).length;
+  const nav = el("div", "monthnav");
+  const prev = el("button", "ghost icon", "‹"); prev.title = "Previous month (←)"; prev.onclick = () => step(-1);
+  const next = el("button", "ghost icon", "›"); next.title = "Next month (→)"; next.onclick = () => step(1);
+  nav.append(prev, next, el("h2", "", new Date(y, m - 1, 1).toLocaleString("en", { month: "long", year: "numeric" })), el("span", "count", count ? `${count} posts` : "Nothing scheduled"), el("span", "grow"));
+  [...new Set(list.map((i) => i.date.slice(0, 7)))].filter((x) => x !== month).sort().forEach((x) => {
+    const [yy, mm] = x.split("-").map(Number);
+    const j = el("button", "ghost", `${new Date(yy, mm - 1, 1).toLocaleString("en", { month: "short" })} ’${String(yy).slice(2)}`); j.title = `${list.filter((i) => i.date.startsWith(x)).length} posts`;
+    j.onclick = () => { month = x; render(); }; nav.append(j);
+  });
+  if (month !== DATA.today.slice(0, 7) || selected !== DATA.today) { const now = el("button", "ghost solid", "Today"); now.onclick = () => { month = DATA.today.slice(0, 7); selected = DATA.today; render(); }; nav.append(now); }
+  stage.append(nav);
+
+  const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, days = new Date(y, m, 0).getDate(), weeks = Math.ceil((lead + days) / 7);
+  const grid = el("div", "grid");
+  grid.style.gridTemplateRows = `auto repeat(${weeks}, minmax(0, 1fr))`;
+  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((d) => grid.append(el("div", "dow", d)));
+  stage.append(grid);
+  const cells = [];
+  for (let i = 0; i < weeks * 7; i++) {
+    const d = i - lead + 1;
+    if (d < 1 || d > days) { grid.append(el("div", "day blank")); continue; }
+    const date = `${month}-${String(d).padStart(2, "0")}`;
+    const posts = byDay[date] || [];
+    const bad = posts.filter((p) => p.state === "failed" || p.state === "missed").length;
+    const cell = el("div", "day" + (date === DATA.today ? " today" : "") + (date === selected ? " sel" : "") + (date < DATA.today ? " past" : "") + (bad ? " bad" : ""));
+    const num = el("div", "num"); num.append(el("b", "", String(d)));
+    if (posts.length) num.append(el("span", "", bad ? `${bad} failed` : String(posts.length)));
+    cell.append(num);
+    cell.onclick = () => { selected = date; render(); };
+    grid.append(cell);
+    cells.push([cell, grouped(posts)]);
+  }
+  // as many rows as each cell has room for
+  const room = Math.max(1, Math.floor(((cells[0] ? cells[0][0].clientHeight : 150) - 36) / 35));
+  for (const [cell, groups] of cells) {
+    const fit = groups.length > room ? Math.max(1, room - 1) : groups.length;
+    groups.slice(0, fit).forEach((g) => {
+      const slot = el("div", "slot");
+      slot.append(thumb(g.find((p) => p.coverUrl) || g[0]), appIcon(g[0].product, 15));
+      const t = el("div", "t"); t.append(el("b", "", clock(g[0].time, true))); slot.append(t);
+      const marks = el("div", "marks"); g.forEach((p) => marks.append(mark(p.platform, 12, p.state))); slot.append(marks);
+      slot.title = (g[0].product || "Other") + " · " + clock(g[0].time) + "\n" + (g[0].title || "") + "\n" + g.map((p) => `${p.platform}: ${LABEL[p.state]}`).join("\n");
+      cell.append(slot);
+    });
+    if (groups.length > fit) cell.append(el("div", "more", `+${groups.length - fit} more`));
+  }
 }
 
 function listView(list) {
-  const host = document.getElementById("months");
-  host.textContent = "";
+  const stage = document.getElementById("stage");
+  stage.textContent = "";
   const items = list.filter((i) => inView(i, view));
   if (view !== "upcoming") items.reverse();
-  host.append(el("h2", "", { upcoming: "Upcoming", history: "History: posted and sent", problems: "Failed and missed" }[view]));
-  if (view === "history") host.append(el("p", "empty", "\"Posted\" was confirmed, by an agent, by you, or by its link. \"Sent · unconfirmed\" was queued on the platform's own scheduler and its time has passed; nobody has checked it."));
-  if (view === "problems") host.append(el("p", "empty", "\"Failed\" was reported by the agent. \"Missed\" was waiting on an automation or an upload and its time has passed without a result."));
-  if (!items.length) { host.append(el("p", "empty", "Nothing here.")); return; }
-  const rows = el("div", "rows");
-  for (const p of items.slice(0, 400)) {
+  const top = el("div", "monthnav");
+  top.append(el("h2", "", { upcoming: "Upcoming", history: "History", problems: "Failed and missed" }[view]), el("span", "count", `${items.length} posts`));
+  stage.append(top);
+  const box = el("div"); box.id = "list"; stage.append(box);
+  if (view === "history") box.append(el("p", "note", "Posted means confirmed live, by an agent, by you, or by its link. Sent, unconfirmed means it was on the platform's own scheduler and its time has passed, but nobody has checked."));
+  if (view === "problems") box.append(el("p", "note", "Failed was reported by the agent. Missed was waiting on an automation or an upload and its time passed with no result."));
+  if (!items.length) { box.append(el("p", "empty", "Nothing here.")); return; }
+  let rows = null, last = "";
+  for (const p of items.slice(0, 500)) {
+    if (p.date !== last) { last = p.date; box.append(el("div", "dayhead", longDate(p.date) + (p.date === DATA.today ? " · today" : ""))); rows = el("div", "rows"); box.append(rows); }
     const row = el("div", "row");
-    const t = thumb(p); t.style.width = "34px"; t.style.height = "60px"; row.append(t);
-    row.append(el("div", "when", `${new Date(p.date + "T00:00").toLocaleDateString("en", { day: "numeric", month: "short" })} · ${clock(p.time)}`));
-    const who = el("div", "who"); who.append(appIcon(p.product, 20)); who.append(mark(p.platform, 20)); who.append(document.createTextNode(p.product || "Other")); row.append(who);
-    const what = el("div", "what", p.title || ""); if (p.error) what.append(el("div", "err", p.error)); row.append(what);
-    const btns = el("div", "btns"); btns.append(badge(p)); actions(p, btns); row.append(btns);
+    row.append(thumb(p), el("div", "when", clock(p.time)));
+    const who = el("div", "who"); who.append(appIcon(p.product, 18), mark(p.platform, 18, p.state, true), el("span", "", p.product || "Other")); row.append(who);
+    const what = el("div", "what", (p.title || "").replace(/^\d{2} · /, "")); if (p.error) what.append(el("div", "err", p.error)); row.append(what);
+    const btns = el("div", "btns"); btns.append(status(p)); actions(p, btns); row.append(btns);
     row.onclick = () => { selected = p.date; month = p.date.slice(0, 7); side(list.filter((i) => i.date === p.date)); };
     rows.append(row);
   }
-  host.append(rows);
-}
-
-function render() {
-  const list = shown();
-  tabs();
-  document.getElementById("sub").textContent = `${list.filter((i) => i.state === "upcoming").length} upcoming of ${list.length} shown · times in IST · read ${DATA.built} · refresh the page to update`;
-  const byDay = {};
-  list.forEach((i) => (byDay[i.date] = byDay[i.date] || []).push(i));
-  if (view !== "calendar") { listView(list); side(byDay[selected] || []); return; }
-  const host = document.getElementById("months");
-  host.textContent = "";
-  const [y, m] = month.split("-").map(Number);
-  const inMonth = list.filter((i) => i.date.startsWith(month));
-  const nav = el("div", "monthnav");
-  const step = (n) => { const d = new Date(y, m - 1 + n, 1); month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; render(); };
-  const prev = el("button", "act nav", "‹"); prev.title = "Previous month (←)"; prev.onclick = () => step(-1);
-  const next = el("button", "act nav", "›"); next.title = "Next month (→)"; next.onclick = () => step(1);
-  const title = el("h2", "", new Date(y, m - 1, 1).toLocaleString("en", { month: "long", year: "numeric" }));
-  title.append(el("small", "", inMonth.length ? `${inMonth.length} posts` : "nothing scheduled"));
-  nav.append(prev, next, title, el("span", "spacer"));
-  const others = [...new Set(list.map((i) => i.date.slice(0, 7)))].filter((x) => x !== month).sort();
-  others.forEach((x) => { const [yy, mm] = x.split("-").map(Number); const j = el("button", "act", `${new Date(yy, mm - 1, 1).toLocaleString("en", { month: "short" })} ${String(yy).slice(2)} · ${list.filter((i) => i.date.startsWith(x)).length}`); j.onclick = () => { month = x; render(); }; nav.append(j); });
-  if (month !== DATA.today.slice(0, 7)) { const now = el("button", "act", "Today"); now.onclick = () => { month = DATA.today.slice(0, 7); selected = DATA.today; render(); }; nav.append(now); }
-  host.append(nav);
-  const grid = el("div", "grid");
-  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((d) => grid.append(el("div", "dow", d)));
-  for (let i = 0; i < (new Date(y, m - 1, 1).getDay() + 6) % 7; i++) grid.append(el("div", "day blank"));
-  for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
-    const date = `${month}-${String(d).padStart(2, "0")}`;
-    const posts = byDay[date] || [];
-    const bad = posts.some((p) => p.state === "failed" || p.state === "missed");
-    const cell = el("div", "day" + (date === DATA.today ? " today" : "") + (date === selected ? " sel" : "") + (date < DATA.today && !bad ? " past" : "") + (bad ? " bad" : ""));
-    const num = el("div", "num"); num.append(el("b", "", String(d))); if (posts.length) num.append(el("span", "", `${posts.length} post${posts.length === 1 ? "" : "s"}`)); cell.append(num);
-    const groups = grouped(posts);
-    groups.slice(0, 3).forEach((g) => {
-      const slot = el("div", "slot");
-      slot.append(thumb(g.find((p) => p.coverUrl) || g[0]));
-      const right = el("div");
-      const who = el("div", "who"); who.append(appIcon(g[0].product, 15)); who.append(document.createTextNode(g[0].product || "Other")); right.append(who);
-      right.append(el("div", "time", clock(g[0].time)));
-      const marks = el("div", "marks"); g.forEach((p) => marks.append(mark(p.platform, 16, p.state))); right.append(marks);
-      slot.append(right);
-      slot.title = (g[0].title || "") + "\n" + g.map((p) => `${p.platform}: ${LABEL[p.state]}`).join("\n");
-      cell.append(slot);
-    });
-    if (groups.length > 3) cell.append(el("div", "more", `+${groups.length - 3} more`));
-    cell.onclick = () => { selected = date; render(); };
-    grid.append(cell);
-  }
-  host.append(grid);
-  side(byDay[selected] || []);
 }
 
 function side(posts) {
   const host = document.getElementById("side");
   host.textContent = "";
-  const [y, m, d] = selected.split("-").map(Number);
-  host.append(el("h3", "", new Date(y, m - 1, d).toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long", year: "numeric" })));
-  if (!posts.length) { host.append(el("p", "empty", "Nothing scheduled.")); return; }
-  for (const g of grouped(posts)) {
+  host.append(el("h3", "", longDate(selected) + (selected === DATA.today ? " · today" : "")));
+  const groups = grouped(posts);
+  host.append(el("div", "sub", posts.length ? `${posts.length} post${posts.length === 1 ? "" : "s"} · ${groups.length} piece${groups.length === 1 ? "" : "s"} of content` : "Nothing scheduled"));
+  for (const g of groups) {
     const lead = g.find((p) => p.videoUrl) || g.find((p) => p.coverUrl) || g[0];
     const card = el("div", "post");
-    const head = el("div", "head"); head.append(appIcon(g[0].product, 34));
-    const names = el("div"); names.append(el("div", "name", g[0].product || "Other")); names.append(el("div", "when", [...new Set(g.map((p) => clock(p.time)))].join(" · ") + " IST")); head.append(names); card.append(head);
+    const head = el("div", "head"); head.append(appIcon(g[0].product, 30));
+    const names = el("div"); names.append(el("div", "name", g[0].product || "Other"), el("div", "when", [...new Set(g.map((p) => clock(p.time)))].join(" · ") + " IST")); head.append(names); card.append(head);
     card.append(el("div", "title", (lead.title || "").replace(/^\d{2} · /, "")));
     const body = el("div", "body");
     if (lead.videoUrl) { const v = el("video", "media"); v.src = lead.videoUrl; v.controls = true; v.preload = "none"; v.playsInline = true; if (lead.coverUrl) v.poster = lead.coverUrl; body.append(v); }
     else if (lead.coverUrl) { const img = el("img", "media"); img.src = lead.coverUrl; body.append(img); }
-    else body.append(el("div", "nomedia", "No preview saved for this post"));
+    else body.append(el("div", "nomedia", "No preview saved"));
     const list = el("div");
-    g.forEach((p, i) => {
+    g.forEach((p) => {
       const box = el("details", "plat"); if (g.length === 1 || p.state === "failed" || p.state === "missed") box.open = true;
-      const sum = el("summary"); sum.append(mark(p.platform, 24, p.state));
-      const names2 = el("div"); names2.style.minWidth = 0; names2.style.flex = 1; names2.append(el("div", "pn", p.platform)); if (p.account) names2.append(el("div", "acct", p.account)); sum.append(names2);
-      sum.append(badge(p)); box.append(sum);
+      const sum = el("summary"); sum.append(mark(p.platform, 22, p.state, true));
+      const names2 = el("div"); names2.append(el("div", "pn", p.platform)); if (p.account) names2.append(el("div", "acct", p.account)); sum.append(names2, status(p)); box.append(sum);
       const inner = el("div", "inner");
-      inner.append(el("div", "meta", [p.method, p.title && p.title !== lead.title ? p.title : ""].filter(Boolean).join(" · ")));
+      const meta = [p.method, p.title && p.title !== lead.title ? p.title : ""].filter(Boolean).join(" · "); if (meta) inner.append(el("div", "meta", meta));
       if (p.error) inner.append(el("div", "err", p.error));
       if (p.confirmed) inner.append(el("div", "meta", `Confirmed ${p.confirmed.at.replace("T", " ").slice(0, 16)} · ${p.confirmed.how}`));
-      if (p.url) { const a = el("a", "", p.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 44)); a.href = p.url; a.target = "_blank"; a.rel = "noreferrer"; inner.append(a); }
+      if (p.url) { const a = el("a", "", p.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40)); a.href = p.url; a.target = "_blank"; a.rel = "noreferrer"; inner.append(a); }
       if (p.text || p.notes) inner.append(el("pre", "", p.text || p.notes));
       const btns = el("div", "btns"); btns.style.marginTop = "8px"; actions(p, btns); if (btns.children.length) inner.append(btns);
       box.append(inner); list.append(box);
@@ -349,7 +430,24 @@ function side(posts) {
     body.append(list); card.append(body); host.append(card);
   }
 }
-document.addEventListener("keydown", (e) => { if (view !== "calendar" || e.target.closest("input,textarea")) return; const n = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0; if (!n) return; const [y, m] = month.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; render(); });
+
+function render() {
+  const list = shown();
+  chrome();
+  const byDay = {};
+  list.forEach((i) => (byDay[i.date] = byDay[i.date] || []).push(i));
+  if (view === "calendar") calendar(list, byDay); else listView(list);
+  side(byDay[selected] || []);
+}
+document.addEventListener("keydown", (e) => { if (view !== "calendar" || e.target.closest("input,textarea") || e.metaKey || e.altKey) return; if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
+let resizing; addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => view === "calendar" && render(), 120); });
+const links = document.getElementById("links");
+for (const [slug, label, url] of [["github", "Source", "https://github.com/apoorvdarshan/marketing-calendar"], ["x", "@apoorvdarshan", "https://x.com/apoorvdarshan"], ["instagram", "@apoorvxi", "https://www.instagram.com/apoorvxi/"]]) {
+  const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noreferrer"; a.title = label + (slug === "github" ? " code on GitHub" : "");
+  const m = el("span", "mark"); m.style.width = m.style.height = "15px"; m.innerHTML = DATA.marks[slug] || ""; a.append(m);
+  const b = el("b", "", label); b.style.fontWeight = 500; a.append(b); links.append(a);
+}
+themeControl();
 filters();
 render();
 </script>

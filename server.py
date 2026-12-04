@@ -220,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path == "/":
             apps = {p.stem: "/icons/" + quote(p.name) for p in ICONS.glob("*.png")}
-            marks = {p.stem[2:]: re.sub(r"\s+", " ", p.read_text()) for p in ICONS.glob("p-*.svg")}
+            marks = {p.stem[2:]: re.sub(r"\s+", " ", p.read_text()).replace('fill="#ffffff"', 'fill="currentColor"') for p in ICONS.glob("p-*.svg")}
             data = json.dumps(dict(items=items(), hidden=len(hidden()), apps=apps, marks=marks, today=dt.datetime.now(IST).date().isoformat(),
                                    built=dt.datetime.now(IST).strftime("%d %b %Y, %H:%M IST")), ensure_ascii=False)
             page = PAGE.read_text().replace("/*DATA*/null", data.replace("</", "<\\/"))
