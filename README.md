@@ -52,3 +52,7 @@ the only place the server reads media from.
 
 `icons/<App name>.png` is shown for a product of that name; `icons/p-<slug>.svg` are the platform marks (from Simple
 Icons, CC0, plus a hand-drawn LinkedIn mark). The app icons here are my own apps'; replace them with yours.
+
+## License
+
+MIT. See `LICENSE`.
