@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 HOME = Path.home()
 DATA_DIR = Path(os.environ.get("MARKETING_CALENDAR_DATA", HOME / "private-outreach")).expanduser()
-PORT = 6464
+PORT = int(os.environ.get("MARKETING_CALENDAR_PORT", "6464"))
 SCHEDULE = DATA_DIR / "schedule.jsonl"
 LEGACY = DATA_DIR / "marketing-submissions.tsv"
 HIDDEN = DATA_DIR / "schedule-hidden.json"         # ids cleared from the page; nothing is deleted
@@ -26,6 +26,7 @@ CONFIRMED = DATA_DIR / "schedule-confirmed.json"   # id -> {url, at, how}: posts
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 PRODUCTS = ["Verceltics", "Scowld", "Fud AI", "Quit All", "Bellwick", "Coincide"]
 ICONS = Path(__file__).resolve().parent / "icons"   # <App name>.png and p-<platform>.svg
+APP_ICONS = Path(os.environ.get("MARKETING_CALENDAR_ICONS", ICONS)).expanduser()   # your apps' icons, when kept elsewhere
 MEDIA = Path(__file__).resolve().parent / "media"   # previews copied here by add.py
 MEDIA_TYPES = {".mp4", ".mov", ".jpg", ".jpeg", ".png", ".webp", ".gif"}
 
@@ -219,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         if url.path == "/":
-            apps = {p.stem: "/icons/" + quote(p.name) for p in ICONS.glob("*.png")}
+            apps = {p.stem: "/icons/" + quote(p.name) for p in APP_ICONS.glob("*.png") if p.stem not in ("logo", "favicon")}
             marks = {p.stem[2:]: re.sub(r"\s+", " ", p.read_text()).replace('fill="#ffffff"', 'fill="currentColor"') for p in ICONS.glob("p-*.svg")}
             data = json.dumps(dict(items=items(), hidden=len(hidden()), apps=apps, marks=marks, today=dt.datetime.now(IST).date().isoformat(),
                                    built=dt.datetime.now(IST).strftime("%d %b %Y, %H:%M IST")), ensure_ascii=False)
@@ -232,9 +233,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/logo.png":
             return self.send(200, (ICONS / "logo.png").read_bytes(), "image/png")
         if url.path.startswith("/icons/"):
-            path = ICONS / Path(url.path).name.replace("%20", " ")
             from urllib.parse import unquote
-            path = ICONS / Path(unquote(url.path)).name
+            path = APP_ICONS / Path(unquote(url.path)).name
             if path.suffix != ".png" or not path.is_file():
                 return self.send(404, b"not found", "text/plain")
             return self.send(200, path.read_bytes(), "image/png")

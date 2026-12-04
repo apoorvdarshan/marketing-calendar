@@ -7,6 +7,14 @@ when, the exact text, a video preview, and afterwards whether it actually went o
 
 It runs at http://localhost:6464, needs only Python 3 (no packages), and never posts anything itself.
 
+![The month view in the carbon black theme](docs/calendar-dark.png)
+
+| Light theme | History | Failed posts |
+|---|---|---|
+| ![Light theme](docs/calendar-light.png) | ![History tab](docs/history-dark.png) | ![Failed tab](docs/failed-dark.png) |
+
+The screenshots use made-up apps and posts from `examples/demo.py`.
+
 ## What it shows
 
 - **Calendar**: a month grid. Each post shows its cover thumbnail, the app's icon and the platform logos.
@@ -51,6 +59,18 @@ python3 add.py '{"date":"2027-01-04","time":"21:00","product":"Verceltics","plat
 sending it again updates it. Status is one of `scheduled`, `automation`, `pending`, `posted` (add `url`) or `failed` (add
 `error`). `add.py` copies a small preview of `video` and `cover` into `media/` (ffmpeg is used when installed), which is
 the only place the server reads media from.
+
+## Try it with demo data
+
+```
+pip install pillow
+python3 examples/demo.py
+MARKETING_CALENDAR_DATA=examples/.demo MARKETING_CALENDAR_ICONS=examples/.demo/icons \
+  MARKETING_CALENDAR_PORT=6465 python3 server.py        # http://localhost:6465
+```
+
+`MARKETING_CALENDAR_DATA`, `MARKETING_CALENDAR_ICONS` and `MARKETING_CALENDAR_PORT` set the data folder, the folder
+of app icons and the port.
 
 ## Icons
 
