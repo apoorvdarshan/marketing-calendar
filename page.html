@@ -126,6 +126,9 @@
   .status.sent { color: var(--info); } .status.sent i { background: var(--info); }
   .status.wait { color: var(--warn); } .status.wait i { background: var(--warn); }
   .status.failed, .status.missed { color: var(--bad); } .status.failed i, .status.missed i { background: var(--bad); }
+  a.status { text-decoration: none; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; }   /* a post with a link: the status opens it */
+  a.status:hover { background: var(--hover); }
+  a.status svg { width: 11px; height: 11px; flex: none; margin: 0 -2px; }   /* sits where the dot would be, so nothing shifts */
   .err { color: var(--bad); font-size: 12.5px; margin: 4px 0; }
   .empty { color: var(--dim); }
 
@@ -193,10 +196,17 @@ function mark(platform, size, state, tile) {
   m.title = platform + (state ? " · " + LABEL[state] : "");
   return m;
 }
+const ARROW = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5l-7 7"/></svg>';
+/** What happened to a post. With a link on record it is also the shortcut to it: one click opens the post, without opening its row first. */
 function status(p) {
   const waiting = p.state === "upcoming" && (p.status === "automation" || p.status === "pending");
-  const s = el("span", "status " + (waiting ? "wait" : p.state));
-  s.append(el("i")); s.append(document.createTextNode(waiting ? (p.status === "pending" ? "Not queued yet" : "Automation") : LABEL[p.state]));
+  const link = /^https?:\/\//i.test(p.url || "");
+  const s = el(link ? "a" : "span", "status " + (waiting ? "wait" : p.state));
+  if (link) {
+    s.href = p.url; s.target = "_blank"; s.rel = "noreferrer"; s.title = "Open " + p.url.replace(/^https?:\/\/(www\.)?/, "");
+    s.innerHTML = ARROW; s.onclick = (e) => e.stopPropagation();   // opens the post, not the row it sits in
+  } else s.append(el("i"));
+  s.append(document.createTextNode(waiting ? (p.status === "pending" ? "Not queued yet" : "Automation") : LABEL[p.state]));
   return s;
 }
 function thumb(p) {

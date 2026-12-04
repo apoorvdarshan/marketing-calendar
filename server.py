@@ -24,6 +24,7 @@ LEGACY = DATA_DIR / "marketing-submissions.tsv"
 HIDDEN = DATA_DIR / "schedule-hidden.json"         # ids cleared from the page; nothing is deleted
 CONFIRMED = DATA_DIR / "schedule-confirmed.json"   # id -> {url, at, how}: posts confirmed as live from the page
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+GRACE = dt.timedelta(minutes=30)   # how long an automation gets to post and report back before its post counts as missed
 PRODUCTS = ["Verceltics", "Scowld", "Fud AI", "Quit All", "Bellwick", "Coincide"]
 ICONS = Path(__file__).resolve().parent / "icons"   # <App name>.png and p-<platform>.svg
 APP_ICONS = Path(os.environ.get("MARKETING_CALENDAR_ICONS", ICONS)).expanduser()   # your apps' icons, when kept elsewhere
@@ -120,20 +121,25 @@ def items(with_hidden=False):
     new = structured()
     seen = {(i.get("product"), i["platform"], i["date"]) for i in new}
     merged = new + [i for i in legacy() if (i["product"], i["platform"], i["date"]) not in seen]
-    today = dt.datetime.now(IST).date().isoformat()
+    moment = dt.datetime.now(IST)
+    today = moment.date().isoformat()
     cleared = hidden()
     sure = confirmed()
-    now = dt.datetime.now(IST).strftime("%Y-%m-%dT%H:%M")
+    now = moment.strftime("%Y-%m-%dT%H:%M")
+    late = (moment - GRACE).strftime("%Y-%m-%dT%H:%M")   # an automation due by then has had its grace
     for i in merged:
         i.setdefault("time", "")
         i.setdefault("status", "scheduled")
         i["past"] = i["date"] < today
         i["id"] = hashlib.sha1("|".join(str(i.get(k) or "") for k in ("product", "platform", "date", "title")).encode()).hexdigest()[:16]
         i["hidden"] = i["id"] in cleared
-        due = f"{i['date']}T{i['time'] or '23:59'}" <= now
-        # what happened: posted and failed are reported by the agent; a queued post whose time has passed is only assumed sent
+        at = f"{i['date']}T{i['time'] or '23:59'}"
+        waiting = i["status"] in ("automation", "pending")
+        # what happened: posted and failed are reported by the agent; a queued post whose time has passed is only assumed sent;
+        # one still waiting when its time has passed is missed, but an automation first gets GRACE to post and report back
         i["state"] = (i["status"] if i["status"] in ("posted", "failed") else
-                      "missed" if due and i["status"] in ("automation", "pending") else "sent" if due else "upcoming")
+                      "missed" if waiting and at <= (late if i["status"] == "automation" else now) else
+                      "upcoming" if waiting or at > now else "sent")
         if i["id"] in sure and i["state"] in ("sent", "missed"):
             i["state"], i["confirmed"] = "posted", sure[i["id"]]
             i["url"] = sure[i["id"]].get("url") or i.get("url")

@@ -19,6 +19,7 @@ The screenshots use made-up apps and posts from `examples/demo.py`.
 
 - **Calendar**: a month grid. Each post shows its cover thumbnail, the app's icon and the platform logos.
 - **Day panel**: one card per video with a playable preview, and a row per platform with account, status, link and text.
+  When a post has a link, its status shows an arrow (↗ Posted) and opens the post in one click, here and in the lists.
 - **Upcoming / History / Failed** tabs, with filters by app and platform.
 - **Themes**: carbon black and light, following the system by default; the switch is remembered per browser.
 - One month per page, with ‹ › (or the arrow keys) to move to any month.
@@ -27,7 +28,8 @@ The screenshots use made-up apps and posts from `examples/demo.py`.
   - *posted*: confirmed live, by an agent, by you ("Mark as posted"), or by its link ("Check links for unconfirmed", which
     works for YouTube, DEV and Mastodon status links).
   - *sent · unconfirmed*: it was on a platform scheduler and its time has passed, but nobody has checked.
-  - *failed*: an agent reported it. *missed*: it was waiting on an automation and its time passed with no result.
+  - *failed*: an agent reported it. *missed*: it was waiting on an automation and 30 minutes after its time there was
+    still no result, or it was never queued and its time passed.
 - **Copy retry prompt** (failed or missed) and **Copy check prompt** (unconfirmed) give a ready prompt to paste to an agent.
 - **Clear** hides items; nothing is deleted and **Restore** brings them back.
 
@@ -56,9 +58,13 @@ python3 add.py '{"date":"2027-01-04","time":"21:00","product":"Verceltics","plat
 ```
 
 `date` (YYYY-MM-DD) and `platform` are required; times are IST. A post is matched by product + platform + date + title, so
-sending it again updates it. Status is one of `scheduled`, `automation`, `pending`, `posted` (add `url`) or `failed` (add
-`error`). `add.py` copies a small preview of `video` and `cover` into `media/` (ffmpeg is used when installed), which is
-the only place the server reads media from.
+sending it again updates it. An update needs only those four fields and what changed (say `status` and `url`): the rest
+of the saved post is kept, and a field sent as `null` is removed. Status is one of `scheduled`, `automation`, `pending`,
+`posted` (add `url`) or `failed` (add `error`). `add.py` copies a small preview of `video` and `cover` into `media/`
+(ffmpeg is used when installed), which is the only place the server reads media from.
+
+Runs of `add.py` take turns through a lock file (`schedule.jsonl.lock`, beside the data) and replace the file in one
+step, so agents reporting at the same moment do not overwrite each other and the calendar is never half-written.
 
 ## Try it with demo data
 

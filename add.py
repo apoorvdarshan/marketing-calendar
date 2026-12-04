@@ -2,18 +2,25 @@
 
 Adds or updates planned posts in ~/private-outreach/schedule.jsonl (the calendar at http://localhost:6464 reads it).
 A post is matched by product + platform + date + title, so running this again updates it instead of duplicating it.
+An update needs only those four fields and what changed: the rest of the saved post is kept. A field sent as null is removed.
+Runs take turns (a lock file beside the data), so agents reporting at the same moment do not overwrite each other.
 
 Fields: date (YYYY-MM-DD, IST) and platform are required. Useful: time (HH:MM, IST), product, account, title, text,
 status (scheduled | automation | pending | posted | failed), method, url, video, cover, notes.
 """
+import contextlib
 import hashlib
 import json
+import os
 import shutil
 import subprocess as sp
 import sys
 from pathlib import Path
 
-import os
+try:
+    import fcntl
+except ImportError:   # Windows has no flock: runs do not take turns there, but every write is still all or nothing
+    fcntl = None
 
 PATH = Path(os.environ.get("MARKETING_CALENDAR_DATA", Path.home() / "private-outreach")).expanduser() / "schedule.jsonl"
 MEDIA = Path(__file__).resolve().parent / "media"
@@ -51,6 +58,39 @@ def key(i):
     return (i.get("product"), i.get("platform"), i.get("date"), i.get("title"))
 
 
+def merge(saved, new):
+    """The saved post with the new fields on top, so an update that carries only what changed keeps the rest."""
+    item = {**saved, **new}
+    if "error" not in new and item.get("status") != "failed":   # an old error does not outlive a retry that worked
+        item.pop("error", None)
+    return {k: v for k, v in item.items() if v is not None}
+
+
+@contextlib.contextmanager
+def locked():
+    """Hold the calendar for one read, change and write, so runs at the same moment take turns."""
+    PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(f"{PATH}.lock", "w") as lock:
+        if fcntl:
+            fcntl.flock(lock, fcntl.LOCK_EX)   # let go when the file closes, even if this run dies
+        yield
+
+
+def save(posts):
+    """Written beside the calendar and moved into place, so the calendar is never empty or half-written, even for a moment."""
+    part = PATH.with_name(f"{PATH.name}.{os.getpid()}.tmp")
+    try:
+        with part.open("w") as f:
+            f.write("\n".join(json.dumps(i, ensure_ascii=False) for i in posts) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        if PATH.exists():
+            shutil.copymode(PATH, part)
+        os.replace(part, PATH)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 def main():
     args = sys.argv[1:]
     replace = args[args.index("--replace-product") + 1] if "--replace-product" in args else None
@@ -62,15 +102,18 @@ def main():
     for item in new:
         if not item.get("date") or not item.get("platform"):
             raise SystemExit(f"date and platform are required: {item}")
-        preview(item)
-    old = [json.loads(l) for l in PATH.read_text().splitlines() if l.strip() and not l.startswith("#")] if PATH.exists() else []
-    if replace:
-        old = [i for i in old if i.get("product") != replace]
-    keys = {key(i) for i in new}
-    merged = [i for i in old if key(i) not in keys] + new
-    merged.sort(key=lambda i: (i["date"], i.get("time", ""), i.get("product") or "", i["platform"]))
-    PATH.parent.mkdir(exist_ok=True)
-    PATH.write_text("\n".join(json.dumps(i, ensure_ascii=False) for i in merged) + "\n")
+        preview(item)   # before the lock: making a video preview can take a while
+    with locked():
+        old = [json.loads(l) for l in PATH.read_text().splitlines() if l.strip() and not l.startswith("#")] if PATH.exists() else []
+        if replace:
+            old = [i for i in old if i.get("product") != replace]
+        saved = {key(i): i for i in old}
+        fresh = {}
+        for item in new:   # the same post twice in one run: the later fields go on top of the earlier ones
+            fresh[key(item)] = merge(fresh.get(key(item)) or saved.get(key(item), {}), item)
+        merged = [i for i in old if key(i) not in fresh] + list(fresh.values())
+        merged.sort(key=lambda i: (i["date"], i.get("time") or "", i.get("product") or "", i["platform"]))
+        save(merged)
     print(f"{len(new)} added or updated; {len(merged)} in the calendar")
 
 
