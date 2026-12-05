@@ -23,6 +23,8 @@ The screenshots use made-up apps and posts from `examples/demo.py`.
 - **Upcoming / History / Failed** tabs, with filters by app and platform.
 - **Themes**: carbon black and light, following the system by default; the switch is remembered per browser.
 - One month per page, with ‹ › (or the arrow keys) to move to any month.
+- **Any window size**: a narrower day cell shows less (cover, then logos, then only app icons) instead of cutting things
+  off, and on a phone the lists stack and nothing is wider than the screen.
 - **Statuses**
   - *scheduled*: queued on the platform's own scheduler. *automation*: an agent automation will post it. *not queued yet*.
   - *posted*: confirmed live, by an agent, by you ("Mark as posted"), or by its link ("Check links for unconfirmed", which

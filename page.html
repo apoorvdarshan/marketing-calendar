@@ -35,7 +35,7 @@
 
   /* top bar */
   header { border-bottom: 1px solid var(--line); background: var(--bg); }
-  .bar { display: flex; align-items: center; gap: 14px; padding: 10px 18px; }
+  .bar { display: flex; align-items: center; gap: 8px 14px; padding: 10px 18px; flex-wrap: wrap; }
   .brand { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 14px; letter-spacing: -.01em; white-space: nowrap; }
   .brand img { width: 20px; height: 20px; display: block; }
   .seg { display: inline-flex; background: var(--raise); border: 1px solid var(--line); border-radius: 9px; padding: 2px; gap: 2px; }
@@ -96,6 +96,23 @@
   .slot .t b { color: var(--text); font-weight: 550; }
   .marks { display: flex; gap: 4px; align-items: center; }
   .more { font-size: 11px; color: var(--faint); padding-left: 26px; }
+  .slot .cnt { display: none; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+  /* a narrower day cell drops what does not fit instead of cutting it off: first the cover, then the logos (their count stays),
+     and at phone width everything but the app icons. calendar() picks the size from the cell's real width. */
+  .grid[data-size="medium"] .slot, .grid[data-size="mini"] .slot { grid-template-columns: 15px minmax(0, 1fr) auto; }
+  .grid[data-size="medium"] .slot .thumb, .grid[data-size="mini"] .slot .thumb, .grid[data-size="small"] .marks, .grid[data-size="mini"] .marks { display: none; }
+  .grid[data-size="small"] .slot .cnt, .grid[data-size="mini"] .slot .cnt { display: block; }
+  .grid[data-size="medium"] .more, .grid[data-size="mini"] .more { padding-left: 0; }
+  .grid[data-size="medium"] .slot, .grid[data-size="mini"] .slot { height: 22px; }   /* no cover: shorter rows, so more of them fit */
+  .grid[data-size="tiny"] { min-height: 0; }
+  .grid[data-size="tiny"] .dow { padding: 6px 0; text-align: center; letter-spacing: .03em; font-size: 9.5px; }
+  .grid[data-size="tiny"] .day { padding: 5px 4px 2px; }
+  .grid[data-size="tiny"] .num { justify-content: center; margin-bottom: 4px; }
+  .grid[data-size="tiny"] .num span { display: none; }
+  .grid[data-size="tiny"] .day.bad:not(.today) .num b { color: var(--bad); }
+  .grid[data-size="tiny"] .slot { display: inline-block; height: auto; margin: 0 3px 3px 0; vertical-align: top; }
+  .grid[data-size="tiny"] .slot > :not(.app) { display: none; }
+  .grid[data-size="tiny"] .more { padding: 0; font-size: 10px; text-align: center; }
 
   /* day panel */
   aside { border-left: 1px solid var(--line); min-height: 0; overflow: auto; padding: 14px 16px 40px; background: var(--bg); }
@@ -117,6 +134,7 @@
   .plat .pn { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .plat .acct { color: var(--dim); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .plat .inner { padding: 0 0 10px; }
+  .plat .inner a { overflow-wrap: anywhere; }
   .plat .meta { color: var(--dim); font-size: 11.5px; margin-bottom: 4px; }
   .plat pre { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 12.5px; color: var(--text); margin: 6px 0 0; background: var(--raise); border-radius: 8px; padding: 9px 10px; max-height: 230px; overflow: auto; }
   .btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -146,6 +164,18 @@
   .row .what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .note { color: var(--dim); max-width: 760px; margin: 0 0 4px; }
   @media (max-width: 1080px) { body { overflow: auto; display: block; } main { grid-template-columns: 1fr; } aside { border-left: 0; border-top: 1px solid var(--line); } .grid { min-height: 640px; } }
+  @media (max-width: 700px) {   /* phones: nothing wider than the screen */
+    .bar { padding: 10px 12px; gap: 8px 10px; }
+    #views { order: 1; width: 100%; } #views button { flex: 1; min-width: 0; justify-content: center; padding: 6px 2px; gap: 4px; }
+    #tools { order: 2; } #theme { order: 3; margin-left: auto; }
+    .filters { flex-wrap: nowrap; overflow-x: auto; padding: 0 12px 10px; scrollbar-width: none; } .filters::-webkit-scrollbar { display: none; }
+    .chip, .filters .rule { flex: none; }
+    #stage { padding: 10px 12px 14px; } aside { padding: 14px 12px 40px; }
+    .monthnav { flex-wrap: wrap; } .monthnav h2 { font-size: 17px; }
+    .row { grid-template-columns: 24px minmax(0, 1fr); gap: 3px 10px; align-items: start; padding: 9px 10px; }
+    @media (max-width: 380px) { #views button .n { display: none; } #views button.alert .n { display: inline; } }
+    .row .thumb { grid-row: 1 / span 4; } .row > :not(.thumb) { grid-column: 2; } .row .what { white-space: normal; }
+  }
 </style>
 <header>
   <div class="bar">
@@ -327,6 +357,8 @@ function themeControl() {
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => apply(localStorage.getItem("theme") || "system"));
 }
 
+/** When the day panel sits below the calendar (narrow windows, phones), bring it into view after a day is picked. */
+function reveal() { if (matchMedia("(max-width: 1080px)").matches) document.getElementById("side").scrollIntoView({ behavior: "smooth", block: "start" }); }
 function step(n) { const [y, m] = month.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; render(); }
 
 function calendar(list, byDay) {
@@ -348,6 +380,7 @@ function calendar(list, byDay) {
 
   const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, days = new Date(y, m, 0).getDate(), weeks = Math.ceil((lead + days) / 7);
   const grid = el("div", "grid");
+  grid.dataset.size = "wide";
   grid.style.gridTemplateRows = `auto repeat(${weeks}, minmax(0, 1fr))`;
   ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((d) => grid.append(el("div", "dow", d)));
   stage.append(grid);
@@ -362,24 +395,36 @@ function calendar(list, byDay) {
     const num = el("div", "num"); num.append(el("b", "", String(d)));
     if (posts.length) num.append(el("span", "", bad ? `${bad} failed` : String(posts.length)));
     cell.append(num);
-    cell.onclick = () => { selected = date; render(); };
+    cell.onclick = () => { selected = date; render(); reveal(); };
     grid.append(cell);
     cells.push([cell, grouped(posts)]);
   }
   // as many rows as each cell has room for
-  const room = Math.max(1, Math.floor(((cells[0] ? cells[0][0].clientHeight : 150) - 36) / 35));
-  for (const [cell, groups] of cells) {
-    const fit = groups.length > room ? Math.max(1, room - 1) : groups.length;
-    groups.slice(0, fit).forEach((g) => {
-      const slot = el("div", "slot");
-      slot.append(thumb(g.find((p) => p.coverUrl) || g[0]), appIcon(g[0].product, 15));
-      const t = el("div", "t"); t.append(el("b", "", clock(g[0].time, true))); slot.append(t);
-      const marks = el("div", "marks"); g.forEach((p) => marks.append(mark(p.platform, 12, p.state))); slot.append(marks);
-      slot.title = (g[0].product || "Other") + " · " + clock(g[0].time) + "\n" + (g[0].title || "") + "\n" + g.map((p) => `${p.platform}: ${LABEL[p.state]}`).join("\n");
-      cell.append(slot);
-    });
-    if (groups.length > fit) cell.append(el("div", "more", `+${groups.length - fit} more`));
-  }
+  const fill = (room) => {
+    for (const [cell, groups] of cells) {
+      cell.querySelectorAll(".slot, .more").forEach((x) => x.remove());
+      const fit = groups.length > room ? Math.max(1, room - 1) : groups.length;
+      groups.slice(0, fit).forEach((g) => {
+        const slot = el("div", "slot");
+        slot.append(thumb(g.find((p) => p.coverUrl) || g[0]), appIcon(g[0].product, 15));
+        const t = el("div", "t"); t.append(el("b", "", clock(g[0].time, true))); slot.append(t);
+        const marks = el("div", "marks"); g.forEach((p) => marks.append(mark(p.platform, 12, p.state))); slot.append(marks, el("span", "cnt", String(g.length)));
+        slot.title = (g[0].product || "Other") + " · " + clock(g[0].time) + "\n" + (g[0].title || "") + "\n" + g.map((p) => `${p.platform}: ${LABEL[p.state]}`).join("\n");
+        cell.append(slot);
+      });
+      if (groups.length > fit) cell.append(el("div", "more", `+${groups.length - fit} more`));
+    }
+  };
+  const first = cells[0] ? cells[0][0] : grid, tall = first.clientHeight;
+  // the widest look in which no row is cut off or loses its time (the looks are in the styles); without covers the rows are shorter
+  const cut = () => [...grid.querySelectorAll(".slot")].some((s) => s.scrollWidth > s.clientWidth + 1 || [...s.children].some((c) => c.offsetParent && c.scrollWidth > c.clientWidth + 1));
+  const size = ["wide", "medium", "small", "mini"].find((look) => {
+    grid.dataset.size = look;
+    fill(Math.max(1, look === "medium" || look === "mini" ? Math.floor((tall - 32) / 25) : Math.floor((tall - 36) / 35)));
+    return !cut();
+  }) || "tiny";
+  grid.dataset.size = size;
+  if (size === "tiny") { grid.style.gridTemplateRows = `auto repeat(${weeks}, minmax(62px, auto))`; fill(Math.max(1, Math.floor((first.clientWidth - 8 + 3) / 18)) * 3); }
 }
 
 function listView(list) {
@@ -402,7 +447,7 @@ function listView(list) {
     const who = el("div", "who"); who.append(appIcon(p.product, 18), mark(p.platform, 18, p.state, true), el("span", "", p.product || "Other")); row.append(who);
     const what = el("div", "what", (p.title || "").replace(/^\d{2} · /, "")); if (p.error) what.append(el("div", "err", p.error)); row.append(what);
     const btns = el("div", "btns"); btns.append(status(p)); actions(p, btns); row.append(btns);
-    row.onclick = () => { selected = p.date; month = p.date.slice(0, 7); side(list.filter((i) => i.date === p.date)); };
+    row.onclick = () => { selected = p.date; month = p.date.slice(0, 7); side(list.filter((i) => i.date === p.date)); reveal(); };
     rows.append(row);
   }
 }
