@@ -56,6 +56,10 @@
   .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 3px 10px 3px 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
   .chip:hover { border-color: var(--line2); }
   .chip.off { opacity: .38; background: transparent; }
+  .chip.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); font-weight: 600; }
+  .chip.on .n { color: var(--dim); }
+  .showing { color: var(--dim); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .showing b { color: var(--text); font-weight: 600; }
   .chip .n { color: var(--faint); font-variant-numeric: tabular-nums; }
   .ghost { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 12.5px; white-space: nowrap; }
   .ghost:hover { border-color: var(--line2); background: var(--raise); }
@@ -329,9 +333,35 @@ function chrome() {
 
 /** Picked chips stay lit and the rest dim; with nothing picked, all are lit. */
 function paintFilters() {
-  document.querySelectorAll("#filters .chip[data-key]").forEach((b) => b.classList.toggle("off", only[b.dataset.key].size > 0 && !only[b.dataset.key].has(b.dataset.value)));
+  document.querySelectorAll("#filters .chip[data-key]").forEach((b) => {
+    const picked = only[b.dataset.key].has(b.dataset.value);
+    b.classList.toggle("on", picked);
+    b.classList.toggle("off", only[b.dataset.key].size > 0 && !picked);
+  });
   const clear = document.getElementById("clearfilters");
   if (clear) clear.style.display = only.product.size || only.platform.size ? "" : "none";
+  localStorage.setItem("filters", JSON.stringify({ product: [...only.product], platform: [...only.platform] }));
+}
+
+/** After a filter change, land on the next matching post (or the latest one) so the pick is on screen. */
+function goToMatches() {
+  const list = shown();
+  if (!list.length || !(only.product.size || only.platform.size)) return;
+  if (list.some((i) => i.date === selected)) { month = selected.slice(0, 7); return; }
+  const next = list.find((i) => i.date >= DATA.today) || list[list.length - 1];
+  selected = next.date;
+  month = next.date.slice(0, 7);
+}
+
+/** "Verceltics on X", for the line beside the month. */
+function showing() {
+  if (!(only.product.size || only.platform.size)) return null;
+  const s = el("span", "showing");
+  s.append(document.createTextNode("Showing "));
+  s.append(el("b", "", [...only.product].join(", ") || "every app"));
+  s.append(document.createTextNode(" on "));
+  s.append(el("b", "", [...only.platform].join(", ") || "every platform"));
+  return s;
 }
 
 function filters() {
@@ -345,7 +375,7 @@ function filters() {
       b.append(el("span", "n", String(DATA.items.filter((i) => (i[key] || "Other") === value && i.state === "upcoming").length)));
       b.title = "Click to show only this; click more to add them; click again to remove";
       b.dataset.key = key; b.dataset.value = value;
-      b.onclick = () => { only[key].has(value) ? only[key].delete(value) : only[key].add(value); paintFilters(); render(); };
+      b.onclick = () => { only[key].has(value) ? only[key].delete(value) : only[key].add(value); paintFilters(); goToMatches(); render(); };
       host.append(b);
     }
   });
@@ -381,7 +411,9 @@ function calendar(list, byDay) {
   const nav = el("div", "monthnav");
   const prev = el("button", "ghost icon", "‹"); prev.title = "Previous month (←)"; prev.onclick = () => step(-1);
   const next = el("button", "ghost icon", "›"); next.title = "Next month (→)"; next.onclick = () => step(1);
-  nav.append(prev, next, el("h2", "", new Date(y, m - 1, 1).toLocaleString("en", { month: "long", year: "numeric" })), el("span", "count", count ? `${count} posts` : "Nothing scheduled"), el("span", "grow"));
+  nav.append(prev, next, el("h2", "", new Date(y, m - 1, 1).toLocaleString("en", { month: "long", year: "numeric" })), el("span", "count", count ? `${count} posts` : "Nothing scheduled"));
+  const note = showing(); if (note) nav.append(note);
+  nav.append(el("span", "grow"));
   [...new Set(list.map((i) => i.date.slice(0, 7)))].filter((x) => x !== month).sort().forEach((x) => {
     const [yy, mm] = x.split("-").map(Number);
     const j = el("button", "ghost", `${new Date(yy, mm - 1, 1).toLocaleString("en", { month: "short" })} ’${String(yy).slice(2)}`); j.title = `${list.filter((i) => i.date.startsWith(x)).length} posts`;
@@ -446,6 +478,7 @@ function listView(list) {
   if (view !== "upcoming") items.reverse();
   const top = el("div", "monthnav");
   top.append(el("h2", "", { upcoming: "Upcoming", history: "History", problems: "Failed and missed" }[view]), el("span", "count", `${items.length} posts`));
+  const note = showing(); if (note) top.append(note);
   stage.append(top);
   const box = el("div"); box.id = "list"; stage.append(box);
   if (view === "history") box.append(el("p", "note", "Posted means confirmed live, by an agent, by you, or by its link. Sent, unconfirmed means it was on the platform's own scheduler and its time has passed, but nobody has checked."));
@@ -516,6 +549,12 @@ for (const [slug, label, url] of [["github", "Source", "https://github.com/apoor
 }
 themeControl();
 filters();
+try {   // the last pick, if those apps and platforms still exist
+  const saved = JSON.parse(localStorage.getItem("filters") || "{}");
+  for (const key of ["product", "platform"]) (saved[key] || []).forEach((v) => { if (DATA.items.some((i) => (i[key] || "Other") === v)) only[key].add(v); });
+} catch (e) {}
+paintFilters();
+goToMatches();
 render();
 </script>
 </html>
