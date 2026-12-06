@@ -201,13 +201,13 @@ const PLAT = { "YouTube": ["youtube", "#FF0033"], "Mastodon": ["mastodon", "#636
 const ORDER = ["YouTube", "X", "LinkedIn", "Mastodon", "Bluesky", "Instagram", "DEV", "daily.dev", "Product Hunt", "Hacker News"];
 const LABEL = { upcoming: "Scheduled", posted: "Posted", sent: "Sent, unconfirmed", failed: "Failed", missed: "Missed" };
 const VIEWS = [["calendar", "Calendar"], ["upcoming", "Upcoming"], ["history", "History"], ["problems", "Failed"]];
-const off = { product: new Set(), platform: new Set() };
+const only = { product: new Set(), platform: new Set() };   // picked filters; empty means everything
 let selected = DATA.today, view = "calendar", month = DATA.today.slice(0, 7);
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const clock = (t, short) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}${short && !m ? "" : ":" + String(m).padStart(2, "0")}${short ? (h < 12 ? "a" : "p") : (h < 12 ? " am" : " pm")}`; };
 const rank = (p) => (ORDER.indexOf(p) + 99) % 99;
-const shown = () => DATA.items.filter((i) => !off.product.has(i.product || "Other") && !off.platform.has(i.platform));
+const shown = () => DATA.items.filter((i) => (!only.product.size || only.product.has(i.product || "Other")) && (!only.platform.size || only.platform.has(i.platform)));
 const inView = (i, v) => v === "upcoming" ? i.state === "upcoming" : v === "history" ? (i.state === "posted" || i.state === "sent") : v === "problems" ? (i.state === "failed" || i.state === "missed") : true;
 const longDate = (date) => { const [y, m, d] = date.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long" }); };
 
@@ -327,6 +327,13 @@ function chrome() {
   if (DATA.hidden) { const r = el("button", "ghost", `Restore ${DATA.hidden} cleared`); r.onclick = () => call("/restore"); tools.append(r); }
 }
 
+/** Picked chips stay lit and the rest dim; with nothing picked, all are lit. */
+function paintFilters() {
+  document.querySelectorAll("#filters .chip[data-key]").forEach((b) => b.classList.toggle("off", only[b.dataset.key].size > 0 && !only[b.dataset.key].has(b.dataset.value)));
+  const clear = document.getElementById("clearfilters");
+  if (clear) clear.style.display = only.product.size || only.platform.size ? "" : "none";
+}
+
 function filters() {
   const host = document.getElementById("filters");
   [["product", (v) => appIcon(v, 20)], ["platform", (v) => mark(v, 20, null, true)]].forEach(([key, icon], n) => {
@@ -336,11 +343,15 @@ function filters() {
       const b = el("button", "chip");
       b.append(icon(value)); b.append(document.createTextNode(value));
       b.append(el("span", "n", String(DATA.items.filter((i) => (i[key] || "Other") === value && i.state === "upcoming").length)));
-      b.title = "Click to hide or show";
-      b.onclick = () => { off[key].has(value) ? off[key].delete(value) : off[key].add(value); b.classList.toggle("off"); render(); };
+      b.title = "Click to show only this; click more to add them; click again to remove";
+      b.dataset.key = key; b.dataset.value = value;
+      b.onclick = () => { only[key].has(value) ? only[key].delete(value) : only[key].add(value); paintFilters(); render(); };
       host.append(b);
     }
   });
+  const clear = el("button", "ghost", "Show all"); clear.id = "clearfilters"; clear.style.display = "none";
+  clear.onclick = () => { only.product.clear(); only.platform.clear(); paintFilters(); render(); };
+  host.append(clear);
 }
 
 function themeControl() {
