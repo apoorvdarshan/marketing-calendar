@@ -309,7 +309,7 @@ function chrome() {
   for (const [key, label] of VIEWS) {
     const n = key === "calendar" ? null : list.filter((i) => inView(i, key)).length;
     const b = el("button", (view === key ? "on" : "") + (key === "problems" && n ? " alert" : ""), label);
-    if (n !== null) b.append(el("span", "n", String(n)));
+    if (n) b.append(el("span", "n", String(n)));   // none of those: no number rather than a 0
     b.onclick = () => { view = key; render(); };
     views.append(b);
   }
@@ -371,9 +371,10 @@ function filters() {
     const values = [...new Set(DATA.items.map((i) => i[key] || "Other"))].sort((a, b) => key === "platform" ? rank(a) - rank(b) : a.localeCompare(b));
     for (const value of values) {
       const b = el("button", "chip");
+      const n = DATA.items.filter((i) => (i[key] || "Other") === value && i.state === "upcoming").length;
       b.append(icon(value)); b.append(document.createTextNode(value));
-      b.append(el("span", "n", String(DATA.items.filter((i) => (i[key] || "Other") === value && i.state === "upcoming").length)));
-      b.title = "Click to show only this; click more to add them; click again to remove";
+      if (n) b.append(el("span", "n", String(n)));   // nothing upcoming: no number rather than a 0
+      b.title = (n ? "" : "Nothing upcoming · ") + "Click to show only this; click more to add them; click again to remove";
       b.dataset.key = key; b.dataset.value = value;
       b.onclick = () => { only[key].has(value) ? only[key].delete(value) : only[key].add(value); paintFilters(); goToMatches(); render(); };
       host.append(b);

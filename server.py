@@ -25,7 +25,8 @@ HIDDEN = DATA_DIR / "schedule-hidden.json"         # ids cleared from the page; 
 CONFIRMED = DATA_DIR / "schedule-confirmed.json"   # id -> {url, at, how}: posts confirmed as live from the page
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 GRACE = dt.timedelta(minutes=30)   # how long an automation gets to post and report back before its post counts as missed
-PRODUCTS = ["Verceltics", "Scowld", "Fud AI", "Quit All", "Bellwick", "Coincide"]
+# apps a legacy log line can be about, found as substrings in it: a name another app's line may mention in passing goes last
+PRODUCTS = ["Verceltics", "Scowld", "Fud AI", "Quit All", "Bellwick", "Coincide", "Compilm", "inkwind", "blink"]
 ICONS = Path(__file__).resolve().parent / "icons"   # <App name>.png and p-<platform>.svg
 APP_ICONS = Path(os.environ.get("MARKETING_CALENDAR_ICONS", ICONS)).expanduser()   # your apps' icons, when kept elsewhere
 MEDIA = Path(__file__).resolve().parent / "media"   # previews copied here by add.py
