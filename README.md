@@ -85,7 +85,7 @@ of app icons and the port.
 ## Icons
 
 `icons/<App name>.png` is shown for a product of that name; `icons/p-<slug>.svg` are the platform marks (from Simple
-Icons, CC0, plus a hand-drawn LinkedIn mark). The app icons here are my own apps'; replace them with yours.
+Icons, CC0, plus hand-drawn LinkedIn and Contra marks). The app icons here are my own apps'; replace them with yours.
 
 ## License
 
