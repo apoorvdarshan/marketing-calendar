@@ -21,8 +21,8 @@ The screenshots use made-up apps and posts from `examples/demo.py`.
 - **Day panel**: one card per video with a playable preview, and a row per platform with account, status, link and text.
   When a post has a link, its status shows an arrow (↗ Posted) and opens the post in one click, here and in the lists.
 - **Upcoming / History / Failed** tabs.
-- **Filters**: click an app or platform to show only it (click more to add them). The calendar jumps to the next matching
-  post, says what it is showing, and remembers the pick.
+- **Filters**: apps, platforms and their post counts reflect the displayed month or list tab. Click one or more to filter
+  the posts. The calendar stays in that month and remembers your picks while they're available in the view.
 - **Themes**: carbon black and light, following the system by default; the switch is remembered per browser.
 - One month per page, with ‹ › (or the arrow keys) to move to any month.
 - **Any window size**: a narrower day cell shows less (cover, then logos, then only app icons) instead of cutting things

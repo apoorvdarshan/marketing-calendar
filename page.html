@@ -52,6 +52,7 @@
   @media (max-width: 1500px) { .links a b { display: none; } .stamp { display: none; } }
   .stamp { color: var(--faint); font-size: 12px; white-space: nowrap; }
   .filters { display: flex; align-items: center; gap: 6px; padding: 0 18px 10px; flex-wrap: wrap; }
+  .filters:empty { display: none; }
   .filters .rule { width: 1px; height: 18px; background: var(--line); margin: 0 6px; }
   .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 3px 10px 3px 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
   .chip:hover { border-color: var(--line2); }
@@ -211,8 +212,14 @@ let selected = DATA.today, view = "calendar", month = DATA.today.slice(0, 7);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const clock = (t, short) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}${short && !m ? "" : ":" + String(m).padStart(2, "0")}${short ? (h < 12 ? "a" : "p") : (h < 12 ? " am" : " pm")}`; };
 const rank = (p) => (ORDER.indexOf(p) + 99) % 99;
-const shown = () => DATA.items.filter((i) => (!only.product.size || only.product.has(i.product || "Other")) && (!only.platform.size || only.platform.has(i.platform)));
 const inView = (i, v) => v === "upcoming" ? i.state === "upcoming" : v === "history" ? (i.state === "posted" || i.state === "sent") : v === "problems" ? (i.state === "failed" || i.state === "missed") : true;
+const scope = (v, m = month) => DATA.items.filter((i) => v === "calendar" ? i.date.startsWith(m) : inView(i, v));
+const postCount = (n) => `${n} post${n === 1 ? "" : "s"}`;
+// A tab's badge should match what opens, even when a picked app or platform is absent there.
+function shown(items) {
+  const active = Object.keys(only).filter((key) => only[key].size && items.some((i) => only[key].has(i[key] || "Other")));
+  return items.filter((i) => active.every((key) => only[key].has(i[key] || "Other")));
+}
 const longDate = (date) => { const [y, m, d] = date.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long" }); };
 
 function appIcon(product, size) {
@@ -302,18 +309,19 @@ function actions(p, host) {
   if (p.state !== "upcoming") { const c = el("button", "ghost", "Clear"); c.onclick = stop(() => call("/clear", { ids: [p.id] })); host.append(c); }
 }
 
-function chrome() {
-  const list = shown();
+function chrome(list) {
   const views = document.getElementById("views");
   views.textContent = "";
+  const counts = {};
   for (const [key, label] of VIEWS) {
-    const n = key === "calendar" ? null : list.filter((i) => inView(i, key)).length;
+    const n = key === "calendar" ? null : shown(scope(key)).length;
+    counts[key] = n;
     const b = el("button", (view === key ? "on" : "") + (key === "problems" && n ? " alert" : ""), label);
     if (n) b.append(el("span", "n", String(n)));   // none of those: no number rather than a 0
     b.onclick = () => { view = key; render(); };
     views.append(b);
   }
-  document.getElementById("stamp").textContent = `${list.filter((i) => i.state === "upcoming").length} upcoming · IST · read ${DATA.built.replace(/^(\d+ \w+) \d+, /, "$1, ")}`;
+  document.getElementById("stamp").textContent = `${counts.upcoming} upcoming · IST · read ${DATA.built.replace(/^(\d+ \w+) \d+, /, "$1, ")}`;
   const tools = document.getElementById("tools");
   tools.textContent = "";
   if (view === "history" && list.some((i) => i.state === "sent")) {
@@ -325,7 +333,7 @@ function chrome() {
   }
   if (view === "history" || view === "problems") {
     const b = el("button", "ghost danger", view === "history" ? "Clear history" : "Clear failed");
-    b.onclick = () => { if (confirm(view === "history" ? "Hide every posted and sent item? Nothing is deleted; Restore brings them back." : "Hide every failed and missed item?")) call("/clear", view === "history" ? { scope: "history" } : { ids: shown().filter((i) => inView(i, "problems")).map((i) => i.id) }); };
+    b.onclick = () => { if (confirm(view === "history" ? "Hide every posted and sent item? Nothing is deleted; Restore brings them back." : "Hide every failed and missed item?")) call("/clear", view === "history" ? { scope: "history" } : { ids: list.map((i) => i.id) }); };
     tools.append(b);
   }
   if (DATA.hidden) { const r = el("button", "ghost", `Restore ${DATA.hidden} cleared`); r.onclick = () => call("/restore"); tools.append(r); }
@@ -344,13 +352,10 @@ function paintFilters() {
 }
 
 /** After a filter change, land on the next matching post (or the latest one) so the pick is on screen. */
-function goToMatches() {
-  const list = shown();
-  if (!list.length || !(only.product.size || only.platform.size)) return;
-  if (list.some((i) => i.date === selected)) { month = selected.slice(0, 7); return; }
+function goToMatches(list) {
+  if (list.some((i) => i.date === selected)) return;
   const next = list.find((i) => i.date >= DATA.today) || list[list.length - 1];
-  selected = next.date;
-  month = next.date.slice(0, 7);
+  selected = next ? next.date : `${month}-01`;
 }
 
 /** "Verceltics on X", for the line beside the month. */
@@ -364,25 +369,32 @@ function showing() {
   return s;
 }
 
-function filters() {
+function filters(items) {
   const host = document.getElementById("filters");
+  host.replaceChildren();
   [["product", (v) => appIcon(v, 20)], ["platform", (v) => mark(v, 20, null, true)]].forEach(([key, icon], n) => {
-    if (n) host.append(el("span", "rule"));
-    const values = [...new Set(DATA.items.map((i) => i[key] || "Other"))].sort((a, b) => key === "platform" ? rank(a) - rank(b) : a.localeCompare(b));
+    const counts = new Map();
+    for (const item of items) {
+      const value = item[key] || "Other";
+      counts.set(value, (counts.get(value) || 0) + 1);
+    }
+    for (const value of only[key]) if (!counts.has(value)) only[key].delete(value);
+    if (n && counts.size) host.append(el("span", "rule"));
+    const values = [...counts.keys()].sort((a, b) => key === "platform" ? rank(a) - rank(b) : a.localeCompare(b));
     for (const value of values) {
       const b = el("button", "chip");
-      const n = DATA.items.filter((i) => (i[key] || "Other") === value && i.state === "upcoming").length;
-      b.append(icon(value)); b.append(document.createTextNode(value));
-      if (n) b.append(el("span", "n", String(n)));   // nothing upcoming: no number rather than a 0
-      b.title = (n ? "" : "Nothing upcoming · ") + "Click to show only this; click more to add them; click again to remove";
+      b.append(icon(value), document.createTextNode(value), el("span", "n", String(counts.get(value))));
+      b.title = "Click to show only this; click more to add them; click again to remove";
       b.dataset.key = key; b.dataset.value = value;
-      b.onclick = () => { only[key].has(value) ? only[key].delete(value) : only[key].add(value); paintFilters(); goToMatches(); render(); };
+      b.onclick = () => { only[key].has(value) ? only[key].delete(value) : only[key].add(value); paintFilters(); goToMatches(shown(items)); render(); };
       host.append(b);
     }
   });
   const clear = el("button", "ghost", "Show all"); clear.id = "clearfilters"; clear.style.display = "none";
   clear.onclick = () => { only.product.clear(); only.platform.clear(); paintFilters(); render(); };
-  host.append(clear);
+  if (items.length) host.append(clear);
+  paintFilters();
+  host.scrollLeft = 0;
 }
 
 function themeControl() {
@@ -408,16 +420,16 @@ function calendar(list, byDay) {
   const stage = document.getElementById("stage");
   stage.textContent = "";
   const [y, m] = month.split("-").map(Number);
-  const count = list.filter((i) => i.date.startsWith(month)).length;
+  const count = list.length;
   const nav = el("div", "monthnav");
   const prev = el("button", "ghost icon", "‹"); prev.title = "Previous month (←)"; prev.onclick = () => step(-1);
   const next = el("button", "ghost icon", "›"); next.title = "Next month (→)"; next.onclick = () => step(1);
-  nav.append(prev, next, el("h2", "", new Date(y, m - 1, 1).toLocaleString("en", { month: "long", year: "numeric" })), el("span", "count", count ? `${count} posts` : "Nothing scheduled"));
+  nav.append(prev, next, el("h2", "", new Date(y, m - 1, 1).toLocaleString("en", { month: "long", year: "numeric" })), el("span", "count", count ? postCount(count) : "Nothing scheduled"));
   const note = showing(); if (note) nav.append(note);
   nav.append(el("span", "grow"));
-  [...new Set(list.map((i) => i.date.slice(0, 7)))].filter((x) => x !== month).sort().forEach((x) => {
+  [...new Set(DATA.items.map((i) => i.date.slice(0, 7)))].filter((x) => x !== month).sort().forEach((x) => {
     const [yy, mm] = x.split("-").map(Number);
-    const j = el("button", "ghost", `${new Date(yy, mm - 1, 1).toLocaleString("en", { month: "short" })} ’${String(yy).slice(2)}`); j.title = `${list.filter((i) => i.date.startsWith(x)).length} posts`;
+    const j = el("button", "ghost", `${new Date(yy, mm - 1, 1).toLocaleString("en", { month: "short" })} ’${String(yy).slice(2)}`); j.title = postCount(shown(scope("calendar", x)).length);
     j.onclick = () => { month = x; render(); }; nav.append(j);
   });
   if (month !== DATA.today.slice(0, 7) || selected !== DATA.today) { const now = el("button", "ghost solid", "Today"); now.onclick = () => { month = DATA.today.slice(0, 7); selected = DATA.today; render(); }; nav.append(now); }
@@ -475,10 +487,9 @@ function calendar(list, byDay) {
 function listView(list) {
   const stage = document.getElementById("stage");
   stage.textContent = "";
-  const items = list.filter((i) => inView(i, view));
-  if (view !== "upcoming") items.reverse();
+  const items = view === "upcoming" ? list : [...list].reverse();
   const top = el("div", "monthnav");
-  top.append(el("h2", "", { upcoming: "Upcoming", history: "History", problems: "Failed and missed" }[view]), el("span", "count", `${items.length} posts`));
+  top.append(el("h2", "", { upcoming: "Upcoming", history: "History", problems: "Failed and missed" }[view]), el("span", "count", postCount(items.length)));
   const note = showing(); if (note) top.append(note);
   stage.append(top);
   const box = el("div"); box.id = "list"; stage.append(box);
@@ -503,7 +514,7 @@ function side(posts) {
   host.textContent = "";
   host.append(el("h3", "", longDate(selected) + (selected === DATA.today ? " · today" : "")));
   const groups = grouped(posts);
-  host.append(el("div", "sub", posts.length ? `${posts.length} post${posts.length === 1 ? "" : "s"} · ${groups.length} piece${groups.length === 1 ? "" : "s"} of content` : "Nothing scheduled"));
+  host.append(el("div", "sub", posts.length ? `${postCount(posts.length)} · ${groups.length} piece${groups.length === 1 ? "" : "s"} of content` : "Nothing scheduled"));
   for (const g of groups) {
     const lead = g.find((p) => p.videoUrl) || g.find((p) => p.coverUrl) || g[0];
     const card = el("div", "post");
@@ -532,9 +543,16 @@ function side(posts) {
   }
 }
 
+let filterScope;
 function render() {
-  const list = shown();
-  chrome();
+  const key = view === "calendar" ? month : view;
+  const items = scope(view);
+  const changed = key !== filterScope;
+  if (changed) filters(items);
+  const list = shown(items);
+  if (changed && (view !== "calendar" || !selected.startsWith(month) || only.product.size || only.platform.size)) goToMatches(list);
+  filterScope = key;
+  chrome(list);
   const byDay = {};
   list.forEach((i) => (byDay[i.date] = byDay[i.date] || []).push(i));
   if (view === "calendar") calendar(list, byDay); else listView(list);
@@ -549,13 +567,10 @@ for (const [slug, label, url] of [["github", "Source", "https://github.com/apoor
   const b = el("b", "", label); b.style.fontWeight = 500; a.append(b); links.append(a);
 }
 themeControl();
-filters();
-try {   // the last pick, if those apps and platforms still exist
+try {   // filters() drops picks missing from this month
   const saved = JSON.parse(localStorage.getItem("filters") || "{}");
-  for (const key of ["product", "platform"]) (saved[key] || []).forEach((v) => { if (DATA.items.some((i) => (i[key] || "Other") === v)) only[key].add(v); });
+  for (const key of ["product", "platform"]) (saved[key] || []).forEach((v) => only[key].add(v));
 } catch (e) {}
-paintFilters();
-goToMatches();
 render();
 </script>
 </html>
