@@ -1,17 +1,22 @@
-<p align="center"><img src="icons/logo.png" width="96" alt="Marketing calendar logo: a crowing rooster"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/apoorvdarshan/marketing-calendar/main/icons/logo.png" width="96" alt="Marketing calendar logo: a crowing rooster"></p>
 
 # Marketing calendar
 
 A small local page that shows every marketing post you (or your coding agents) have scheduled: which app, which platform,
 when, the exact text, a video preview, and afterwards whether it actually went out.
 
-It runs at http://localhost:6464, needs only Python 3 (no packages), and never posts anything itself.
+It runs at http://localhost:6464, needs only Python 3.9 or newer (no packages), and never posts anything itself.
 
-![The month view in the carbon black theme](docs/calendar-dark.png)
+```
+uvx marketing-calendar            # run it without installing anything
+pip install marketing-calendar    # or install the command, then run: marketing-calendar
+```
+
+![The month view in the carbon black theme](https://raw.githubusercontent.com/apoorvdarshan/marketing-calendar/main/docs/calendar-dark.png)
 
 | Light theme | History | Failed posts |
 |---|---|---|
-| ![Light theme](docs/calendar-light.png) | ![History tab](docs/history-dark.png) | ![Failed tab](docs/failed-dark.png) |
+| ![Light theme](https://raw.githubusercontent.com/apoorvdarshan/marketing-calendar/main/docs/calendar-light.png) | ![History tab](https://raw.githubusercontent.com/apoorvdarshan/marketing-calendar/main/docs/history-dark.png) | ![Failed tab](https://raw.githubusercontent.com/apoorvdarshan/marketing-calendar/main/docs/failed-dark.png) |
 
 The screenshots use made-up apps and posts from `examples/demo.py`.
 
@@ -40,34 +45,39 @@ The screenshots use made-up apps and posts from `examples/demo.py`.
 ## Run it
 
 ```
-python3 server.py            # then open http://localhost:6464
+marketing-calendar           # then open http://localhost:6464
 ```
 
-To keep it running on macOS, copy `launchd/com.example.marketing-calendar.plist` to `~/Library/LaunchAgents/`, fix the
+From a checkout of this repository, `python3 server.py` does the same, and `python3 add.py` is `marketing-calendar add`.
+
+To keep a checkout running on macOS, copy `launchd/com.example.marketing-calendar.plist` to `~/Library/LaunchAgents/`, fix the
 path and label, and `launchctl bootstrap gui/$(id -u) <that file>`.
 
 ## Data
 
-Everything lives outside this repository, in `~/private-outreach/` (or the folder in `$MARKETING_CALENDAR_DATA`):
+Everything stays on your computer, in `~/.marketing-calendar/` (or the folder in `$MARKETING_CALENDAR_DATA`):
 
 - `schedule.jsonl`: one JSON object per post. See `examples/schedule.sample.jsonl`.
 - `schedule-hidden.json`, `schedule-confirmed.json`: what you cleared or confirmed from the page.
+- `icons/` (optional): `<App name>.png` for each of your apps.
+- `media/`: the small previews `add` makes. A checkout that already has a `media/` folder keeps using that one.
+- `calendar.json` (optional): `{"timezone": "Europe/Berlin"}` when the calendar should not follow your computer's time zone.
 - `marketing-submissions.tsv` (optional): tab-separated log lines whose third column starts with `SCHEDULED`; read best-effort.
 
 Add or update a post (agents call this whenever they schedule, post or fail to post something):
 
 ```
-python3 add.py '{"date":"2027-01-04","time":"21:00","product":"Verceltics","platform":"X","account":"@me",
+marketing-calendar add '{"date":"2027-01-04","time":"21:00","product":"My App","platform":"X","account":"@me",
   "title":"Did it ship?","text":"...","status":"automation","video":"~/Downloads/.../01.mp4","cover":"~/Downloads/.../01.jpg"}'
 ```
 
-`date` (YYYY-MM-DD) and `platform` are required; times are IST. A post is matched by product + platform + date + title, so
-sending it again updates it. An update needs only those four fields and what changed (say `status` and `url`): the rest
+`date` (YYYY-MM-DD) and `platform` are required; times are in the time zone of your computer. A post is matched by
+product + platform + date + title, so sending it again updates it. An update needs only those four fields and what changed (say `status` and `url`): the rest
 of the saved post is kept, and a field sent as `null` is removed. Status is one of `scheduled`, `automation`, `pending`,
-`posted` (add `url`) or `failed` (add `error`). `add.py` copies a small preview of `video` and `cover` into `media/`
+`posted` (add `url`) or `failed` (add `error`). It copies a small preview of `video` and `cover` into `media/`
 (ffmpeg is used when installed), which is the only place the server reads media from.
 
-Runs of `add.py` take turns through a lock file (`schedule.jsonl.lock`, beside the data) and replace the file in one
+Runs of `add` take turns through a lock file (`schedule.jsonl.lock`, beside the data) and replace the file in one
 step, so agents reporting at the same moment do not overwrite each other and the calendar is never half-written.
 
 ## Try it with demo data
@@ -84,8 +94,9 @@ of app icons and the port.
 
 ## Icons
 
-`icons/<App name>.png` is shown for a product of that name; `icons/p-<slug>.svg` are the platform marks (from Simple
-Icons, CC0, plus hand-drawn LinkedIn and Contra marks). The app icons here are my own apps'; replace them with yours.
+`<App name>.png` in your data folder's `icons/` is shown for a product of that name; `icons/p-<slug>.svg` are the platform marks (from Simple
+Icons, CC0, plus hand-drawn LinkedIn and Contra marks). The app icons in this repository are my own
+apps' and are not part of the package.
 
 ## License
 

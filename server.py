@@ -1,8 +1,8 @@
 """Marketing calendar: every scheduled or posted marketing item, by day, at http://localhost:6464
 
-Data, merged on every page load (nothing is cached):
-  ~/private-outreach/schedule.jsonl             one JSON object per planned post (the format agents write, see README.md)
-  ~/private-outreach/marketing-submissions.tsv  older "SCHEDULED ..." lines, read best-effort
+Data in ~/.marketing-calendar (see config.py), merged on every page load (nothing is cached):
+  schedule.jsonl             one JSON object per planned post (the format agents write, see README.md)
+  marketing-submissions.tsv  older "SCHEDULED ..." lines, read best-effort
 
 The page never posts or edits anything. "Clear" only hides items (ids kept in schedule-hidden.json); "Restore" brings them back.
 """
@@ -16,20 +16,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
-HOME = Path.home()
-DATA_DIR = Path(os.environ.get("MARKETING_CALENDAR_DATA", HOME / "private-outreach")).expanduser()
+try:
+    from . import config      # installed with pip or uv
+except ImportError:
+    import config             # run from a checkout
+
+DATA_DIR, SCHEDULE, MEDIA = config.DATA_DIR, config.SCHEDULE, config.MEDIA
 PORT = int(os.environ.get("MARKETING_CALENDAR_PORT", "6464"))
-SCHEDULE = DATA_DIR / "schedule.jsonl"
 LEGACY = DATA_DIR / "marketing-submissions.tsv"
 HIDDEN = DATA_DIR / "schedule-hidden.json"         # ids cleared from the page; nothing is deleted
 CONFIRMED = DATA_DIR / "schedule-confirmed.json"   # id -> {url, at, how}: posts confirmed as live from the page
-IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))   # what the older log lines are written in
 GRACE = dt.timedelta(minutes=30)   # how long an automation gets to post and report back before its post counts as missed
-# apps a legacy log line can be about, found as substrings in it: a name another app's line may mention in passing goes last
-PRODUCTS = ["Verceltics", "Scowld", "Fud AI", "Quit All", "Bellwick", "Coincide", "Compilm", "inkwind", "blink"]
 ICONS = Path(__file__).resolve().parent / "icons"   # <App name>.png and p-<platform>.svg
-APP_ICONS = Path(os.environ.get("MARKETING_CALENDAR_ICONS", ICONS)).expanduser()   # your apps' icons, when kept elsewhere
-MEDIA = Path(__file__).resolve().parent / "media"   # previews copied here by add.py
+APP_ICONS = Path(os.environ.get("MARKETING_CALENDAR_ICONS") or (DATA_DIR / "icons" if (DATA_DIR / "icons").is_dir() else ICONS)).expanduser()
 MEDIA_TYPES = {".mp4", ".mov", ".jpg", ".jpeg", ".png", ".webp", ".gif"}
 
 
@@ -54,6 +54,7 @@ def legacy():
     out = []
     if not LEGACY.exists():
         return out
+    words = [(str(word).lower(), name) for word, name in config.settings().get("legacy", [])]
     for line in LEGACY.read_text().splitlines():
         cells = line.split("\t")
         if len(cells) < 5 or not cells[2].startswith("SCHEDULED"):
@@ -74,8 +75,7 @@ def legacy():
             else:
                 when = dt.datetime.fromisoformat(f"{date}T00:00:00+05:30")
         title = what.split("): ", 1)[1] if "): " in what else what
-        product = next((p for p in PRODUCTS if p.lower() in (notes + " " + title).lower()), None) or \
-            ("Fud AI" if "fudaiapp" in blob.lower() else "Other")
+        product = next((name for word, name in words if word in (notes + " " + title).lower()), "Other")
         out.append(dict(date=when.date().isoformat(), time=when.strftime("%H:%M") if when.hour or when.minute else "", product=product,
                         platform=platform.replace("YouTube Short", "YouTube").replace("Instagram Reel", "Instagram"), title=title, url=url, notes=notes,
                         status="scheduled", method="platform scheduler", source="log"))
@@ -122,7 +122,7 @@ def items(with_hidden=False):
     new = structured()
     seen = {(i.get("product"), i["platform"], i["date"]) for i in new}
     merged = new + [i for i in legacy() if (i["product"], i["platform"], i["date"]) not in seen]
-    moment = dt.datetime.now(IST)
+    moment = config.now()
     today = moment.date().isoformat()
     cleared = hidden()
     sure = confirmed()
@@ -199,7 +199,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path in ("/confirm", "/unconfirm", "/check"):
             everything = {i["id"]: i for i in items(with_hidden=True)}
             sure = confirmed()
-            stamp = dt.datetime.now(IST).isoformat(timespec="minutes")
+            stamp = config.now().isoformat(timespec="minutes")
             if self.path == "/confirm" and body.get("id") in everything:
                 sure[body["id"]] = {"url": (body.get("url") or "").strip() or None, "at": stamp, "how": "confirmed by hand"}
                 result = {"confirmed": 1}
@@ -229,8 +229,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/":
             apps = {p.stem: "/icons/" + quote(p.name) for p in APP_ICONS.glob("*.png") if p.stem not in ("logo", "favicon")}
             marks = {p.stem[2:]: re.sub(r"\s+", " ", p.read_text()).replace('fill="#ffffff"', 'fill="currentColor"') for p in ICONS.glob("p-*.svg")}
-            data = json.dumps(dict(items=items(), hidden=len(hidden()), apps=apps, marks=marks, today=dt.datetime.now(IST).date().isoformat(),
-                                   built=dt.datetime.now(IST).strftime("%d %b %Y, %H:%M IST")), ensure_ascii=False)
+            data = json.dumps(dict(items=items(), hidden=len(hidden()), apps=apps, marks=marks, today=config.now().date().isoformat(),
+                                   zone=config.now().tzname(), built=config.now().strftime("%d %b %Y, %H:%M %Z")), ensure_ascii=False)
             page = PAGE.read_text().replace("/*DATA*/null", data.replace("</", "<\\/"))
             return self.send(200, page.encode(), "text/html; charset=utf-8")
         if url.path == "/data.json":
@@ -278,5 +278,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, b"not found", "text/plain")
 
 
+def main():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    print(f"Marketing calendar at http://localhost:{PORT} (data: {DATA_DIR})", flush=True)
+    try:
+        ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    main()

@@ -1,11 +1,11 @@
 """add.py '<json>' [...]  or  add.py --file posts.jsonl  [--replace-product "Name"]
 
-Adds or updates planned posts in ~/private-outreach/schedule.jsonl (the calendar at http://localhost:6464 reads it).
+Adds or updates planned posts in schedule.jsonl (the calendar at http://localhost:6464 reads it).
 A post is matched by product + platform + date + title, so running this again updates it instead of duplicating it.
 An update needs only those four fields and what changed: the rest of the saved post is kept. A field sent as null is removed.
 Runs take turns (a lock file beside the data), so agents reporting at the same moment do not overwrite each other.
 
-Fields: date (YYYY-MM-DD, IST) and platform are required. Useful: time (HH:MM, IST), product, account, title, text,
+Fields: date (YYYY-MM-DD) and platform are required. Useful: time (HH:MM, your time), product, account, title, text,
 status (scheduled | automation | pending | posted | failed), method, url, video, cover, notes.
 """
 import contextlib
@@ -22,13 +22,17 @@ try:
 except ImportError:   # Windows has no flock: runs do not take turns there, but every write is still all or nothing
     fcntl = None
 
-PATH = Path(os.environ.get("MARKETING_CALENDAR_DATA", Path.home() / "private-outreach")).expanduser() / "schedule.jsonl"
-MEDIA = Path(__file__).resolve().parent / "media"
+try:
+    from . import config      # installed with pip or uv
+except ImportError:
+    import config             # run from a checkout
+
+PATH, MEDIA = config.SCHEDULE, config.MEDIA
 
 
 def preview(item):
     """Small copies of the video and cover in media/, which is all the calendar's server can read."""
-    MEDIA.mkdir(exist_ok=True)
+    MEDIA.mkdir(parents=True, exist_ok=True)
     for field, suffix in (("video", ".mp4"), ("cover", ".jpg")):
         if not item.get(field):
             continue
@@ -91,8 +95,11 @@ def save(posts):
         part.unlink(missing_ok=True)
 
 
-def main():
-    args = sys.argv[1:]
+def main(args=None):
+    args = sys.argv[1:] if args is None else args
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return
     replace = args[args.index("--replace-product") + 1] if "--replace-product" in args else None
     new = []
     if "--file" in args:

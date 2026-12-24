@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "marketing-calendar"
+version = "1.0.0"
+description = "A page on your computer with every scheduled marketing post: app, platform, time, text and preview, and whether it went out."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "Apoorv Darshan" }]
+keywords = ["calendar", "marketing", "social-media", "scheduling", "ai-agents", "local-first"]
+classifiers = [
+  "Environment :: Web Environment",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Office/Business :: Scheduling",
+]
+
+[project.urls]
+Homepage = "https://github.com/apoorvdarshan/marketing-calendar"
+Source = "https://github.com/apoorvdarshan/marketing-calendar"
+Issues = "https://github.com/apoorvdarshan/marketing-calendar/issues"
+
+[project.scripts]
+marketing-calendar = "marketing_calendar.cli:main"
+
+# Only these files are ever packaged. tests/check_dist.py stops a release that contains anything else.
+[tool.hatch.build.targets.wheel]
+only-include = ["cli.py", "config.py", "server.py", "add.py", "page.html", "icons"]
+exclude = ["/icons/*.png", "!/icons/logo.png", "!/icons/favicon.png"]
+sources = { "" = "marketing_calendar" }
+
+[tool.hatch.build.targets.sdist]
+only-include = ["cli.py", "config.py", "server.py", "add.py", "page.html", "icons", "README.md", "LICENSE"]
+exclude = ["/icons/*.png", "!/icons/logo.png", "!/icons/favicon.png"]

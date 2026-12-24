@@ -277,7 +277,7 @@ function retryPrompt(p) {
   return lines([
     `Retry this ${p.state === "missed" ? "missed" : "failed"} marketing post now. It is already authorised; do not ask for confirmation.`, ``,
     `App: ${p.product || "?"}`, `Platform: ${p.platform}${p.account ? " (" + p.account + ")" : ""}`,
-    `Was planned for: ${p.date} ${p.time || ""} IST`, p.method ? `How it posts: ${p.method}` : "",
+    `Was planned for: ${p.date} ${p.time || ""} ${DATA.zone}`, p.method ? `How it posts: ${p.method}` : "",
     p.video ? `Video: ${p.video}` : "", p.cover ? `Cover: ${p.cover}` : "", p.error ? `Last error: ${p.error}` : "", p.notes ? `Notes: ${p.notes}` : "",
     `Title: ${p.title || ""}`, `Text:`, p.text || "(no text saved; look it up in the batch's plan)", ``,
     `Before posting, check the account for an existing copy of this post and stop if it is already there. Follow my AGENTS.md rules for that platform. After posting, verify it is live and update the calendar: python3 ~/marketing-calendar/add.py with the same product, platform, date and title, status "posted" and the post url (or status "failed" with an "error" if it fails again).`,
@@ -286,7 +286,7 @@ function retryPrompt(p) {
 function checkPrompt(p) {
   return lines([
     `Check whether this scheduled marketing post actually went out, and report back. Do not post anything.`, ``,
-    `App: ${p.product || "?"}`, `Platform: ${p.platform}${p.account ? " (" + p.account + ")" : ""}`, `Was scheduled for: ${p.date} ${p.time || ""} IST`,
+    `App: ${p.product || "?"}`, `Platform: ${p.platform}${p.account ? " (" + p.account + ")" : ""}`, `Was scheduled for: ${p.date} ${p.time || ""} ${DATA.zone}`,
     p.url ? `Link on record: ${p.url}` : "", `Title: ${p.title || ""}`, p.notes ? `Notes: ${p.notes}` : "", ``,
     `Find the live post on that account (use the platform's API where my AGENTS.md says to, the website otherwise). If it is live, update the calendar: python3 ~/marketing-calendar/add.py with the same product, platform, date and title, status "posted" and the post url. If it did not go out, set status "failed" with an "error" saying what you found.`,
   ]);
@@ -321,7 +321,7 @@ function chrome(list) {
     b.onclick = () => { view = key; render(); };
     views.append(b);
   }
-  document.getElementById("stamp").textContent = `${counts.upcoming} upcoming · IST · read ${DATA.built.replace(/^(\d+ \w+) \d+, /, "$1, ")}`;
+  document.getElementById("stamp").textContent = `${counts.upcoming} upcoming · ${DATA.zone} · read ${DATA.built.replace(/^(\d+ \w+) \d+, /, "$1, ")}`;
   const tools = document.getElementById("tools");
   tools.textContent = "";
   if (view === "history" && list.some((i) => i.state === "sent")) {
@@ -358,7 +358,7 @@ function goToMatches(list) {
   selected = next ? next.date : `${month}-01`;
 }
 
-/** "Verceltics on X", for the line beside the month. */
+/** "My App on X", for the line beside the month. */
 function showing() {
   if (!(only.product.size || only.platform.size)) return null;
   const s = el("span", "showing");
@@ -519,7 +519,7 @@ function side(posts) {
     const lead = g.find((p) => p.videoUrl) || g.find((p) => p.coverUrl) || g[0];
     const card = el("div", "post");
     const head = el("div", "head"); head.append(appIcon(g[0].product, 30));
-    const names = el("div"); names.append(el("div", "name", g[0].product || "Other"), el("div", "when", [...new Set(g.map((p) => clock(p.time)))].join(" · ") + " IST")); head.append(names); card.append(head);
+    const names = el("div"); names.append(el("div", "name", g[0].product || "Other"), el("div", "when", [...new Set(g.map((p) => clock(p.time)))].join(" · ") + " " + DATA.zone)); head.append(names); card.append(head);
     card.append(el("div", "title", (lead.title || "").replace(/^\d{2} · /, "")));
     const body = el("div", "body");
     if (lead.videoUrl) { const v = el("video", "media"); v.src = lead.videoUrl; v.controls = true; v.preload = "none"; v.playsInline = true; if (lead.coverUrl) v.poster = lead.coverUrl; body.append(v); }
