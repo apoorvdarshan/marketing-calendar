@@ -563,8 +563,9 @@ function render() {
 document.addEventListener("keydown", (e) => { if (view !== "calendar" || e.target.closest("input,textarea") || e.metaKey || e.altKey) return; if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
 let resizing; addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => view === "calendar" && render(), 120); });
 const links = document.getElementById("links");
-for (const [slug, label, url] of [["github", "Source", "https://github.com/apoorvdarshan/marketing-calendar"], ["x", "@apoorvdarshan", "https://x.com/apoorvdarshan"], ["instagram", "@apoorvxi", "https://www.instagram.com/apoorvxi/"]]) {
-  const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noreferrer"; a.title = label + (slug === "github" ? " code on GitHub" : "");
+for (const [slug, label, url] of [["github", "Source", "https://github.com/apoorvdarshan/marketing-calendar"], ["x", "@apoorvdarshan", "https://x.com/apoorvdarshan"], ["instagram", "@apoorvxi", "https://www.instagram.com/apoorvxi/"],
+    ["kofi", "Ko-fi", "https://ko-fi.com/apoorvdarshan"]]) {
+  const a = el("a"); a.href = url; a.target = "_blank"; a.rel = "noreferrer"; a.title = slug === "github" ? "Source code on GitHub" : slug === "kofi" ? "Support this project on Ko-fi" : label;
   const m = el("span", "mark"); m.style.width = m.style.height = "15px"; m.innerHTML = DATA.marks[slug] || ""; a.append(m);
   const b = el("b", "", label); b.style.fontWeight = 500; a.append(b); links.append(a);
 }
