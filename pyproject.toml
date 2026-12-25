@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "marketing-calendar"
-version = "1.0.1"
+version = "1.0.2"
 description = "A page on your computer with every scheduled marketing post: app, platform, time, text and preview, and whether it went out."
 readme = "README.md"
 license = "MIT"
