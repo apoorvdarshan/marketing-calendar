@@ -62,7 +62,8 @@ Everything stays on your computer, in `~/.marketing-calendar/` (or the folder in
 - `icons/` (optional): `<App name>.png` for each of your apps.
 - `media/`: the small previews `add` makes. A checkout that already has a `media/` folder keeps using that one.
 - `calendar.json` (optional): `{"timezone": "Europe/Berlin"}` when the calendar should not follow your computer's time zone.
-- `marketing-submissions.tsv` (optional): tab-separated log lines whose third column starts with `SCHEDULED`; read best-effort.
+- `marketing-submissions.tsv` (optional): tab-separated log lines whose third column starts with `SCHEDULED`. The page does not read it; `python3 import_legacy.py` (in a checkout) copies
+  its lines into `schedule.jsonl`.
 
 Add or update a post (agents call this whenever they schedule, post or fail to post something):
 

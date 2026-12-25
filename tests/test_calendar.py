@@ -52,6 +52,7 @@ class Calendar(unittest.TestCase):
         self.assertEqual(server.legacy()[0]["product"], "Other")
         (config.DATA_DIR / "calendar.json").write_text('{"legacy": [["loaf", "Loaf"]]}')
         self.assertEqual(server.legacy()[0]["product"], "Loaf")
+        self.assertEqual([i["title"] for i in server.items()], ["Fresh bread"])   # the page shows schedule.jsonl only
 
     def test_page_answers_only_itself(self):
         with mock.patch.object(server, "PORT", 0):

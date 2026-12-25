@@ -1,8 +1,10 @@
 """Marketing calendar: every scheduled or posted marketing item, by day, at http://localhost:6464
 
-Data in ~/.marketing-calendar (see config.py), merged on every page load (nothing is cached):
+Data in ~/.marketing-calendar (see config.py), read on every page load (nothing is cached):
   schedule.jsonl             one JSON object per planned post (the format agents write, see README.md)
-  marketing-submissions.tsv  older "SCHEDULED ..." lines, read best-effort
+
+The page shows schedule.jsonl and nothing else, so a post removed there is gone. import_legacy.py copies older "SCHEDULED ..." lines
+from marketing-submissions.tsv into it, once, by hand.
 
 The page never posts or edits anything. "Clear" only hides items (ids kept in schedule-hidden.json); "Restore" brings them back.
 """
@@ -118,10 +120,12 @@ def looks_live(url):
         return None
 
 
+def post_id(i):
+    return hashlib.sha1("|".join(str(i.get(k) or "") for k in ("product", "platform", "date", "title")).encode()).hexdigest()[:16]
+
+
 def items(with_hidden=False):
-    new = structured()
-    seen = {(i.get("product"), i["platform"], i["date"]) for i in new}
-    merged = new + [i for i in legacy() if (i["product"], i["platform"], i["date"]) not in seen]
+    merged = structured()
     moment = config.now()
     today = moment.date().isoformat()
     cleared = hidden()
@@ -132,7 +136,7 @@ def items(with_hidden=False):
         i.setdefault("time", "")
         i.setdefault("status", "scheduled")
         i["past"] = i["date"] < today
-        i["id"] = hashlib.sha1("|".join(str(i.get(k) or "") for k in ("product", "platform", "date", "title")).encode()).hexdigest()[:16]
+        i["id"] = post_id(i)
         i["hidden"] = i["id"] in cleared
         at = f"{i['date']}T{i['time'] or '23:59'}"
         waiting = i["status"] in ("automation", "pending")

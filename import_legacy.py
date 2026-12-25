@@ -1,5 +1,5 @@
 """import_legacy.py: copy the older SCHEDULED lines of marketing-submissions.tsv into schedule.jsonl, with previews where
-the line names a ~/Downloads folder and a short number. Run by hand; safe to repeat."""
+the line names a ~/Downloads folder and a short number. Posts cleared from the page are left out. Run by hand; safe to repeat."""
 import glob
 import json
 import os
@@ -13,9 +13,12 @@ import server
 
 HOME = Path.home()
 have = {(i.get("product"), i["platform"], i["date"]) for i in server.structured()}
+gone = server.hidden()
 rows = []
 for item in server.legacy():
     if (item["product"], item["platform"], item["date"]) in have:
+        continue
+    if server.post_id(item) in gone:
         continue
     folder = re.search(r"~/Downloads/([^/\s;]+)/?", item["notes"])
     number = re.search(r"(?:short|batch #)\s*#?(\d{2})\b", item["title"] + " " + item["notes"], re.I)
