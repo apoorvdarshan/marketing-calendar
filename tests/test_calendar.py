@@ -63,6 +63,16 @@ class Calendar(unittest.TestCase):
             page = urllib.request.urlopen(base).read().decode()
             self.assertIn("Fresh bread", page)
             self.assertNotIn("/*DATA*/null", page)
+            config.MEDIA.mkdir(parents=True, exist_ok=True)
+            cover = config.MEDIA / "test-cover.jpg"
+            cover.write_bytes(b"not a picture")
+            self.addCleanup(cover.unlink)
+            with mock.patch.object(add, "small", return_value=None):   # a cover that cannot be shrunk is still shown
+                self.assertEqual(urllib.request.urlopen(base + "/thumb?h=96&p=test-cover.jpg").read(), b"not a picture")
+            for wrong in ("h=5000&p=test-cover.jpg", "h=96&p=../schedule.jsonl"):
+                with self.assertRaises(urllib.error.HTTPError) as missing:
+                    urllib.request.urlopen(base + "/thumb?" + wrong)
+                self.assertEqual(missing.exception.code, 404)
             clear = json.dumps({"ids": [server.items()[0]["id"]]}).encode()
             with self.assertRaises(urllib.error.HTTPError) as refused:
                 urllib.request.urlopen(urllib.request.Request(base + "/clear", clear, {"Origin": "https://evil.example"}))
