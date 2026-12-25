@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess as sp
 import sys
+import tempfile
 from pathlib import Path
 
 try:
@@ -28,6 +29,37 @@ except ImportError:
     import config             # run from a checkout
 
 PATH, MEDIA = config.SCHEDULE, config.MEDIA
+SIZES = (96, 480)   # heights of the small covers: in the month and the lists, and in the day panel
+
+
+def tool(name):
+    """Where ffmpeg or sips is. A background service on macOS starts without Homebrew's folder in its PATH."""
+    return shutil.which(name) or shutil.which(name, path="/opt/homebrew/bin:/usr/local/bin:/usr/bin")
+
+
+def small(name, height):
+    """A small copy of a cover, made once in media/thumbs, so the page does not open full-size pictures; None when it cannot be made."""
+    target = MEDIA / "thumbs" / f"{Path(name).stem}-{height}.jpg"
+    if target.is_file():
+        return target
+    source, part = MEDIA / name, None
+    try:
+        target.parent.mkdir(exist_ok=True)
+        handle, part = tempfile.mkstemp(suffix=".jpg", dir=target.parent)
+        os.close(handle)
+        for command in (["ffmpeg", "-v", "error", "-y", "-i", str(source), "-vf", f"scale=-2:'min({height},ih)'", "-frames:v", "1", "-q:v", "3", part],
+                        ["sips", "-s", "format", "jpeg", "--resampleHeight", str(height), str(source), "--out", part]):
+            program = tool(command[0])
+            if program and not sp.run([program, *command[1:]], stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, timeout=30).returncode \
+                    and os.path.getsize(part):
+                os.replace(part, target)
+                return target
+    except (OSError, sp.SubprocessError):
+        pass
+    finally:
+        if part and os.path.exists(part):
+            os.unlink(part)
+    return None
 
 
 def preview(item):
@@ -56,6 +88,9 @@ def preview(item):
             sp.run(["ffmpeg", "-v", "error", "-y", "-ss", "1.2", "-i", str(MEDIA / item["videoPreview"]), "-frames:v", "1", "-q:v", "4", str(MEDIA / name)])
         if (MEDIA / name).exists():
             item["coverPreview"] = name
+    if item.get("coverPreview"):
+        for height in SIZES:
+            small(item["coverPreview"], height)
 
 
 def key(i):

@@ -60,7 +60,7 @@ Everything stays on your computer, in `~/.marketing-calendar/` (or the folder in
 - `schedule.jsonl`: one JSON object per post. See `examples/schedule.sample.jsonl`.
 - `schedule-hidden.json`, `schedule-confirmed.json`: what you cleared or confirmed from the page.
 - `icons/` (optional): `<App name>.png` for each of your apps.
-- `media/`: the small previews `add` makes. A checkout that already has a `media/` folder keeps using that one.
+- `media/`: the small previews `add` makes, and in `media/thumbs/` the smaller covers the page shows. A checkout that already has a `media/` folder keeps using that one.
 - `calendar.json` (optional): `{"timezone": "Europe/Berlin"}` when the calendar should not follow your computer's time zone.
 - `marketing-submissions.tsv` (optional): tab-separated log lines whose third column starts with `SCHEDULED`. The page does not read it; `python3 import_legacy.py` (in a checkout) copies
   its lines into `schedule.jsonl`.

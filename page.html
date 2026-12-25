@@ -251,8 +251,10 @@ function status(p) {
   s.append(document.createTextNode(waiting ? (p.status === "pending" ? "Not queued yet" : "Automation") : LABEL[p.state]));
   return s;
 }
+/** The small copy of a cover: a full-size picture takes megabytes of memory even when it is drawn 20 pixels wide. */
+const smallCover = (p, height) => p.coverUrl.replace("/media?", `/thumb?h=${height}&`);
 function thumb(p) {
-  if (p.coverUrl) { const img = el("img", "thumb"); img.src = p.coverUrl; img.loading = "lazy"; img.alt = ""; return img; }
+  if (p.coverUrl) { const img = el("img", "thumb"); img.loading = "lazy"; img.decoding = "async"; img.src = smallCover(p, 96); img.alt = ""; return img; }
   return el("div", "thumb none");
 }
 /** Posts that are the same video or article going out together. */
@@ -522,8 +524,8 @@ function side(posts) {
     const names = el("div"); names.append(el("div", "name", g[0].product || "Other"), el("div", "when", [...new Set(g.map((p) => clock(p.time)))].join(" · ") + " " + DATA.zone)); head.append(names); card.append(head);
     card.append(el("div", "title", (lead.title || "").replace(/^\d{2} · /, "")));
     const body = el("div", "body");
-    if (lead.videoUrl) { const v = el("video", "media"); v.src = lead.videoUrl; v.controls = true; v.preload = "none"; v.playsInline = true; if (lead.coverUrl) v.poster = lead.coverUrl; body.append(v); }
-    else if (lead.coverUrl) { const img = el("img", "media"); img.src = lead.coverUrl; body.append(img); }
+    if (lead.videoUrl) { const v = el("video", "media"); v.src = lead.videoUrl; v.controls = true; v.preload = "none"; v.playsInline = true; if (lead.coverUrl) v.poster = smallCover(lead, 480); body.append(v); }
+    else if (lead.coverUrl) { const img = el("img", "media"); img.loading = "lazy"; img.decoding = "async"; img.src = smallCover(lead, 480); img.alt = ""; body.append(img); }
     else body.append(el("div", "nomedia", "No preview saved"));
     const list = el("div");
     g.forEach((p) => {

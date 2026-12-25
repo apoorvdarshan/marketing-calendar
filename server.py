@@ -14,14 +14,16 @@ import json
 import mimetypes
 import os
 import re
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 try:
-    from . import config      # installed with pip or uv
+    from . import add, config      # installed with pip or uv
 except ImportError:
-    import config             # run from a checkout
+    import add                     # run from a checkout
+    import config
 
 DATA_DIR, SCHEDULE, MEDIA = config.DATA_DIR, config.SCHEDULE, config.MEDIA
 PORT = int(os.environ.get("MARKETING_CALENDAR_PORT", "6464"))
@@ -33,6 +35,8 @@ GRACE = dt.timedelta(minutes=30)   # how long an automation gets to post and rep
 ICONS = Path(__file__).resolve().parent / "icons"   # <App name>.png and p-<platform>.svg
 APP_ICONS = Path(os.environ.get("MARKETING_CALENDAR_ICONS") or (DATA_DIR / "icons" if (DATA_DIR / "icons").is_dir() else ICONS)).expanduser()
 MEDIA_TYPES = {".mp4", ".mov", ".jpg", ".jpeg", ".png", ".webp", ".gif"}
+KEEP = "private, max-age=31536000, immutable"   # for addresses that change when the file does, so the browser asks once
+SHRINKING = threading.Semaphore(2)   # small covers made at the same time
 
 
 def structured():
@@ -131,6 +135,7 @@ def items(with_hidden=False):
     cleared = hidden()
     sure = confirmed()
     now = moment.strftime("%Y-%m-%dT%H:%M")
+    previews = on_disk()
     late = (moment - GRACE).strftime("%Y-%m-%dT%H:%M")   # an automation due by then has had its grace
     for i in merged:
         i.setdefault("time", "")
@@ -150,12 +155,21 @@ def items(with_hidden=False):
             i["url"] = sure[i["id"]].get("url") or i.get("url")
         for key in ("video", "cover"):
             name = i.get(key + "Preview")
-            if name and allowed(MEDIA / name):
+            if name in previews:
                 i[key + "Url"] = "/media?p=" + quote(name)
     if not with_hidden:
         merged = [i for i in merged if not i["hidden"]]
     merged.sort(key=lambda i: (i["date"], i["time"], i.get("product") or "", i["platform"]))
     return merged
+
+
+def on_disk():
+    """The names in media/ the page may show, read in one go instead of one lookup per post."""
+    try:
+        with os.scandir(MEDIA) as found:
+            return {f.name for f in found if os.path.splitext(f.name)[1].lower() in MEDIA_TYPES and f.is_file(follow_symlinks=False)}
+    except OSError:
+        return set()
 
 
 def allowed(path):
@@ -173,13 +187,16 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def send(self, code, body, kind):
+    def send(self, code, body, kind, cache="no-store"):
         self.send_response(code)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(body)
+        self.send_header("Cache-Control", cache)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):   # the page was closed or reloaded meanwhile
+            pass
 
     def do_POST(self):
         """Clear items from the page, or bring cleared ones back. Only the page itself may call this."""
@@ -231,7 +248,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         if url.path == "/":
-            apps = {p.stem: "/icons/" + quote(p.name) for p in APP_ICONS.glob("*.png") if p.stem not in ("logo", "favicon")}
+            apps = {p.stem: f"/icons/{quote(p.name)}?v={p.stat().st_mtime_ns}" for p in APP_ICONS.glob("*.png") if p.stem not in ("logo", "favicon")}
             marks = {p.stem[2:]: re.sub(r"\s+", " ", p.read_text()).replace('fill="#ffffff"', 'fill="currentColor"') for p in ICONS.glob("p-*.svg")}
             data = json.dumps(dict(items=items(), hidden=len(hidden()), apps=apps, marks=marks, today=config.now().date().isoformat(),
                                    zone=config.now().tzname(), built=config.now().strftime("%d %b %Y, %H:%M %Z")), ensure_ascii=False)
@@ -248,11 +265,21 @@ class Handler(BaseHTTPRequestHandler):
             path = APP_ICONS / Path(unquote(url.path)).name
             if path.suffix != ".png" or not path.is_file():
                 return self.send(404, b"not found", "text/plain")
-            return self.send(200, path.read_bytes(), "image/png")
-        if url.path == "/media":
-            path = MEDIA / Path(parse_qs(url.query).get("p", [""])[0]).name
+            return self.send(200, path.read_bytes(), "image/png", KEEP if url.query else "no-store")
+        if url.path in ("/media", "/thumb"):
+            query = parse_qs(url.query)
+            path = MEDIA / Path(query.get("p", [""])[0]).name
             if not allowed(path):
                 return self.send(404, b"not found", "text/plain")
+            if url.path == "/thumb":
+                height = query.get("h", [""])[0]
+                if height not in map(str, add.SIZES):
+                    return self.send(404, b"not found", "text/plain")
+                with SHRINKING:
+                    thumb = add.small(path.name, int(height))
+                if thumb:
+                    return self.send(200, thumb.read_bytes(), "image/jpeg", KEEP)
+                # it could not be made: the full picture below, and the browser asks again next time
             size = path.stat().st_size
             start, end = 0, size - 1
             span = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
@@ -262,6 +289,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(206 if span else 200)
             self.send_header("Content-Type", mimetypes.guess_type(path.name)[0] or "application/octet-stream")
             self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Cache-Control", KEEP if url.path == "/media" else "no-store")
             self.send_header("Content-Length", str(end - start + 1))
             if span:
                 self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
